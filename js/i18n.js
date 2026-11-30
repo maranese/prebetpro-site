@@ -654,3 +654,9 @@ window.PBP_I18N = {
     "pt": {"tn_susp": "Suspenso", "tn_susp_s": "Susp.", "st_nd": "não disputado / n.d."}};
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+/* v46: tennis, partite rinviate al giorno dopo segnalate nei Top Picks */
+(function (I) {
+  var add = {"it": {"tn_post": "Rinviata (si gioca in un altro giorno)", "tn_post_s": "Rinv."}, "en": {"tn_post": "Postponed (played on another day)", "tn_post_s": "Postp."},
+    "es": {"tn_post": "Aplazado (se juega otro día)", "tn_post_s": "Apl."}, "pt": {"tn_post": "Adiado (joga-se noutro dia)", "tn_post_s": "Adiad."}};
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);
