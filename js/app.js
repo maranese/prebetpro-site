@@ -297,7 +297,7 @@
       var tk = tp.length;
       $("hero-fb").textContent = np ? T(k ? (k === 1 ? "hero_fb1" : "hero_fb") : "hero_fb0", { n: np, k: k }) : T("hero_fb_none");
       $("hero-tn").textContent = nt ? T(tk ? (tk === 1 ? "hero_tn1" : "hero_tn") : "hero_tn0", { k: tk, n: nt }) : T("hero_tn_none");
-      $("picks-count").textContent = n ? T("picks_count", { k: k, n: n }) : "";
+      $("picks-count").textContent = np ? T("picks_count", { k: k, n: np }) : "";
       fb.innerHTML = P0.cards.length ? P0.cards.map(pickCard).join("") : empty(T("fb_none_picks"));
       fb.setAttribute("data-loaded", "1"); bindPicks(fb);
       tn.innerHTML = tp.length ? tp.map(tennisCard).join("") : empty(T("tn_none_picks"));
