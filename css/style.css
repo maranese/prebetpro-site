@@ -577,9 +577,9 @@ body.st-open { overflow: hidden; }
 .sw-flip.go { animation: swflip .36s ease-in-out; }
 @keyframes swflip { 0% { transform: rotateY(0); } 50% { transform: rotateY(90deg); } 100% { transform: rotateY(180deg) scaleX(-1); } }
 .sw { display: inline-flex; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
-.sw-btn { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
-.sw-btn.on { background: var(--accent); color: #06210f; }
-.sw-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sw-btn, .rsw-btn { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.sw-btn.on, .rsw-btn.on { background: var(--accent); color: #06210f; }
+.sw-btn:focus-visible, .rsw-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .sw-body { transition: opacity .18s ease; }
 .sw-body.fade { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .sw-flip.go { animation: none; } .sw-body { transition: none; } }
@@ -624,3 +624,5 @@ body.st-open { overflow: hidden; }
 /* v36: claim nel footer */
 .foot-claim { font-weight: 700; font-size: 14px; margin: 4px 0 8px; color: var(--text); letter-spacing: .2px; }
 .hero-sub b, .foot-claim b { color: var(--accent, #22c55e); font-weight: 800; }
+/* v47: Report, switch calcio/tennis che porta alla sezione */
+.rep-h2 { scroll-margin-top: 84px; }
