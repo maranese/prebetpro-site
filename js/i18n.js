@@ -646,3 +646,11 @@ window.PBP_I18N = {
       "hero_tn_none": "Tênis: nenhum jogo programado hoje.", "hero_tn0": "Tênis: hoje {n} jogos programados, nenhum passa nos nossos filtros: melhor nenhum palpite do que um fraco.", "hero_tn": "Tênis: hoje {k} Top Picks de {n} jogos programados.", "hero_tn1": "Tênis: hoje 1 Top Pick de {n} jogos programados."}};
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+/* v45: tennis, segnalazione partite sospese nei Top Picks; archivio, partite senza esito su giorni passati */
+(function (I) {
+  var add = {"it": {"tn_susp": "Sospesa", "tn_susp_s": "Sosp.", "st_nd": "non disputata / n.d."},
+    "en": {"tn_susp": "Suspended", "tn_susp_s": "Susp.", "st_nd": "not played / n.a."},
+    "es": {"tn_susp": "Suspendido", "tn_susp_s": "Susp.", "st_nd": "no jugado / n.d."},
+    "pt": {"tn_susp": "Suspenso", "tn_susp_s": "Susp.", "st_nd": "não disputado / n.d."}};
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);

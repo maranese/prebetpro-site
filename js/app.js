@@ -276,7 +276,7 @@
       '<div class="muted small">' + fmtDay(c.kickoff) + " · " + fmtTime(c.kickoff) + "</div></div>";
   }
   function tennisCard(p) {
-    var badge = p.result === true || p.result === false || p.result === "void" ? resultBadge(p.result) : '<span class="badge ns">' + esc(p.start ? fmtTime(p.start) : (p.time || "")) + "</span>";
+    var badge = p.result === true || p.result === false || p.result === "void" ? resultBadge(p.result) : p.flag ? '<span class="badge void" title="' + esc(T(p.flag === "susp" ? "tn_susp" : "tn_cancelled")) + '">' + T(p.flag === "susp" ? "tn_susp_s" : "tn_canc_s") + "</span>" : '<span class="badge ns">' + esc(p.start ? fmtTime(p.start) : (p.time || "")) + "</span>";
     return '<div class="card pick tennis' + (p.result === true ? " is-win" : p.result === false ? " is-loss" : "") + '">' +
       '<div class="card-top"><span class="muted small ellipsis">🎾 ' + esc(p.tournament || "") + "</span>" + badge + "</div>" +
       '<div class="card-match">' + esc(p.match) + "</div>" +
@@ -294,6 +294,7 @@
     Promise.all([picksFor(today), get("/tennis?date=" + today).catch(function () { return {}; }), get("/day?date=" + today).catch(function () { return {}; }), get("/tennis/matches?date=" + today, 60000).catch(function () { return {}; })]).then(function (r) {
       var P0 = r[0], ten = r[1] || {}, tp = (ten.date === today && ten.picks) || [], nt = ((r[3] || {}).matches || []).length;
       var np = ((r[2] || {}).fixtures || []).length, k = P0.todayMatches;
+      tnFlag(tp, (r[3] || {}).matches);
       var tk = tp.length;
       $("hero-fb").textContent = np ? T(k ? (k === 1 ? "hero_fb1" : "hero_fb") : "hero_fb0", { n: np, k: k }) : T("hero_fb_none");
       $("hero-tn").textContent = nt ? T(tk ? (tk === 1 ? "hero_tn1" : "hero_tn") : "hero_tn0", { k: tk, n: nt }) : T("hero_tn_none");
@@ -621,6 +622,17 @@
   function tnGroupKey(x) { var t = TOURS.indexOf(x.tour); return (t < 0 ? 9 : t) + "|" + x.tn; }
   function tnIsPick(x) { return TN.picks.some(function (p) { var m = String(p.match || "").toLowerCase(); return m.indexOf(lastName(x.p[0].n)) >= 0 && m.indexOf(lastName(x.p[1].n)) >= 0; }); }
   function lastName(n) { return String(n || "").toLowerCase().split(/\s+/).pop(); }
+  function tnFlag(picks, matches) {   // partite annullate / rinviate / sospese: segnalate anche nei Top Picks (se non hanno ancora un esito)
+    var idx = {};
+    (matches || []).forEach(function (x) { if (x.p && x.p.length === 2) { var a = lastName(x.p[0].n), b = lastName(x.p[1].n); idx[a + "|" + b] = x; idx[b + "|" + a] = x; } });
+    (picks || []).forEach(function (p) {
+      p.flag = null; if (p.result === true || p.result === false) return;
+      var nm = String(p.match || "").split(/\s+vs\s+/i); if (nm.length !== 2) return;
+      var x = idx[lastName(nm[0]) + "|" + lastName(nm[1])], es = x && x.es ? String(x.es) : "";
+      if (/suspend|interrupt/i.test(es)) p.flag = "susp"; else if (/cancel|postpon|walk|w\.?o\.?|abandon/i.test(es)) p.flag = "canc";
+    });
+    return picks;
+  }
   function tnSide(x, i) {
     var p = x.p[i], s = x.s, st = tnState(x), win = x.w === i + 1;
     var sets = st !== "ns" && st !== "void" && s && s.g && s.g[i] ? s.g[i].map(function (g, k) { var other = s.g[1 - i] ? s.g[1 - i][k] : null, wonSet = other != null && g > other; return '<span class="tset' + (wonSet ? " w" : "") + '">' + g + (s.tb && s.tb[k] && (g === 7 || g === 6) && other != null && Math.abs(g - other) === 1 ? "<sup>" + (s.tb[k]["p" + (i + 1)] != null ? s.tb[k]["p" + (i + 1)] : "") + "</sup>" : "") + "</span>"; }).join("") : "";
@@ -663,10 +675,10 @@
     Promise.all([get("/tennis?date=" + day + "&exact=1").catch(function () { return {}; }), Promise.resolve(null), get("/tennis/matches?date=" + day, 60000).catch(function () { return {}; })]).then(function (r) {
       if (day !== TN.day) return;
       var picks = (r[0] && r[0].date === day && r[0].picks) || [], s = r[1] && r[1].summary;
-      TN.picks = picks; TN.matches = (r[2] && r[2].matches) || []; TN.updated = r[2] && r[2].updated;
+      TN.picks = picks; TN.matches = (r[2] && r[2].matches) || []; TN.updated = r[2] && r[2].updated; tnFlag(picks, TN.matches);
       var dw = picks.filter(function (p) { return p.result === true; }).length, dl = picks.filter(function (p) { return p.result === false; }).length;
       $("tennis-picks-day").textContent = dayLabel(day);
-      $("tennis-kpis").innerHTML = kpi(picks.length, "Top Picks · " + dayLabel(day).toLowerCase()) + kpi(dw, T("r_won"), "win") + kpi(dl, T("r_lost"), "loss") + kpi(picks.length - dw - dl, T("k_pending"));
+      $("tennis-kpis").innerHTML = kpi(picks.length, "Top Picks · " + dayLabel(day).toLowerCase()) + kpi(dw, T("r_won"), "win") + kpi(dl, T("r_lost"), "loss") + kpi(picks.length - dw - dl - picks.filter(function (p) { return p.flag; }).length, T("k_pending"));
       list.innerHTML = picks.length ? picks.slice().sort(function (a, b) { return String(a.start || a.time).localeCompare(String(b.start || b.time)); }).map(tennisCard).join("") : empty(T("tn_none_picks"));
       list.setAttribute("data-loaded", "1");
       renderTennis();
@@ -1068,7 +1080,7 @@
     rows.forEach(function (r) {
       if (r.l !== lastL) { lastL = r.l; body += '<tr class="lg-row" style="--lh:' + hue(r.l) + '"><td colspan="15">' + esc(trLeague(r.l)) + "</td></tr>"; }
       var fin = !!r.g;
-      body += "<tr><td>" + fmtTime(r.ko) + '</td><td class="tm"><b>' + esc(r.m) + "</b>" + (fin ? ' <span class="arc-ft">' + r.g[0] + "-" + r.g[1] + "</span>" : r.x ? ' <span class="muted small">' + esc(r.x) + "</span>" : "") + "</td>" +
+      body += "<tr><td>" + fmtTime(r.ko) + '</td><td class="tm"><b>' + esc(r.m) + "</b>" + (fin ? ' <span class="arc-ft">' + r.g[0] + "-" + r.g[1] + "</span>" : (r.x || String(r.ko).slice(0, 10) < romeDate(0)) ? ' <span class="muted small">' + esc(r.x ? stLabel(r.x) : T("st_nd")) + "</span>" : "") + "</td>" +
         r.p.map(function (v, i) { var c = []; if (EVTH[i] != null && v >= EVTH[i]) c.push("strong"); if (fin) c.push(evHit(i, r.g[0], r.g[1]) ? "ok" : "ko"); var tp = (r.t || []).indexOf(EVK[i]) >= 0;
           return '<td class="num ' + c.join(" ") + '">' + (v == null ? "—" : v + "%") + (tp ? '<span class="tp-star">★</span>' : "") + "</td>"; }).join("") +
         "<td>" + cfName(r.c) + "</td></tr>";
