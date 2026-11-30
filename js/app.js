@@ -1211,5 +1211,15 @@
       });
     }).catch(function () {});
   }
+  /* Report: switch calcio/tennis accanto al titolo, porta alla sezione e segue lo scorrimento */
+  function repSw(id) { [].forEach.call(document.querySelectorAll(".rsw-btn"), function (x) { var on = x.getAttribute("data-rsw") === id; x.classList.toggle("on", on); x.setAttribute("aria-selected", on ? "true" : "false"); }); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".rsw-btn") : null; if (!b) return;
+    var id = b.getAttribute("data-rsw"), t = document.getElementById(id); repSw(id); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  window.addEventListener("scroll", function () {
+    var v = document.getElementById("view-report"), tn = document.getElementById("rep-h-tn"); if (!v || v.hidden || !tn) return;
+    repSw(tn.getBoundingClientRect().top < 140 ? "rep-h-tn" : "rep-h-fb");
+  }, { passive: true });
   document.addEventListener("DOMContentLoaded", init);
 })();
