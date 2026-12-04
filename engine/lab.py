@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import requests
 from lab_model import load_archive, build, fit_lr, sigmoid, norm, surf_code, State
-from lab_fb import fb_update, fb_stats
+from lab_fb import fb_update, fb_stats, bands
 
 WORKER = os.environ.get("WORKER_URL", "https://prebetpro.com/api").rstrip("/")
 TOKEN = os.environ.get("ADMIN_TOKEN", "")
@@ -218,7 +218,7 @@ def main():
         return out
     report = {"upd": NOW.isoformat(), "since": LAB_START.isoformat(), "all": stats(allp), "picks": stats([x for x in allp if x.get("pick")], True),
               "params": {"weights": [round(float(v), 4) for v in w], "cols": ["elo", "elo_surface", "rank", "h2h"], "min_p": PICK_MIN_P, "min_edge": PICK_MIN_EDGE, "max_edge": PICK_MAX_EDGE, "min_odds": PICK_MIN_ODDS, "min_matches": PICK_MIN_N},
-              "fb": fb_stats(fbrecs), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
+              "fb": fb_stats(fbrecs), "tn_bands": bands([dict(p=max(x["p"], 1 - x["p"]), hit=((x["p"] >= .5) == (x["res"] == 1)), mkt=((x["q"] >= .5) == (x["res"] == 1))) for x in allp]), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
     for d, doc in sorted(docs.items()):
         if doc["preds"] or doc.get("fb"):
             doc["upd"] = NOW.isoformat(); worker_post("/admin/lab", {"key": f"lab:{d}", "doc": doc})

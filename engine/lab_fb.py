@@ -42,6 +42,17 @@ def fb_grade(m, H, A):
     }[m]
 
 
+def fb_best(fx):
+    """(mercato più probabile, probabilità in %) per ogni partita con previsioni, senza soglia."""
+    p = fx.get("predictions") or {}
+    if "double_chance" not in p:
+        return None
+    mk = fb_markets(p)
+    if not mk:
+        return None
+    return max(mk.items(), key=lambda kv: kv[1])
+
+
 def fb_pick(fx):
     """(mercato, probabilità in %) se la partita supera la regola, altrimenti None."""
     p = fx.get("predictions") or {}
@@ -75,12 +86,13 @@ def fb_update(docs, now, get_day, offsets):
                 if now >= kick:
                     continue                      # già iniziata senza pick registrato: resta fuori
                 pk = fb_pick(fx)
-                if not pk:
+                obs = fb_best(fx)
+                if not obs:
                     continue
                 rec = {"st": kick.isoformat(), "lg": (fx.get("league") or {}).get("name", ""),
                        "a": fx["teams"]["home"]["name"], "b": fx["teams"]["away"]["name"],
-                       "conf": fx.get("confidence"), "m": pk[0], "p": round(pk[1] / 100, 4),
-                       "res": None, "at": now.isoformat()}
+                       "conf": fx.get("confidence"), "m": obs[0], "p": round(obs[1] / 100, 4),
+                       "pick": bool(pk), "res": None, "at": now.isoformat()}
                 fbm[fid] = rec; n_new += 1
             if rec["res"] is None:
                 if short in FB_FINISHED:
@@ -97,14 +109,40 @@ def fb_update(docs, now, get_day, offsets):
     print("calcio lab: nuovi pick", n_new, "esiti", n_done)
 
 
+BANDS = [(0.5, 0.6), (0.6, 0.7), (0.7, 0.75), (0.75, 0.8), (0.8, 1.01)]
+
+
+def bands(items):
+    """items: dict(p=probabilità dell'evento previsto, hit=bool, mkt=bool|None). Restituisce le fasce e il totale >=75%."""
+    out = []
+    for lo, hi in BANDS:
+        L = [x for x in items if lo <= x["p"] < hi]
+        out.append(band_row(lo, hi, L))
+    over = [x for x in items if x["p"] >= 0.75]
+    return {"bands": out, "over75": band_row(0.75, 1.01, over)}
+
+
+def band_row(lo, hi, L):
+    if not L:
+        return {"lo": lo, "hi": min(hi, 1.0), "n": 0}
+    row = {"lo": lo, "hi": min(hi, 1.0), "n": len(L), "hit": round(sum(x["hit"] for x in L) / len(L), 4)}
+    M = [x for x in L if x.get("mkt") is not None]
+    if M:
+        row["mkt_n"] = len(M); row["mkt_hit"] = round(sum(x["mkt"] for x in M) / len(M), 4)
+    return row
+
+
 def fb_stats(recs):
-    """Statistiche dei pick calcio già valutati (esito 0/1)."""
+    """Statistiche calcio: pick (pick=True, anche i record storici senza campo) e fasce su tutte le partite con previsione."""
     G = [r for r in recs if r.get("res") in (0, 1)]
-    if not G:
-        return {"n": 0}
-    H = [r["res"] for r in G]; P = [r["p"] for r in G]
+    P_ = [r for r in G if r.get("pick", True)]
+    out = {"n_obs": len(G), "all": bands([dict(p=r["p"], hit=bool(r["res"]), mkt=None) for r in G])}
+    if not P_:
+        out["n"] = 0; return out
+    H = [r["res"] for r in P_]; P = [r["p"] for r in P_]
     bym = {}
-    for r in G:
+    for r in P_:
         bym.setdefault(r["m"], [0, 0]); bym[r["m"]][0] += 1; bym[r["m"]][1] += r["res"]
-    return {"n": len(G), "hit": round(sum(H) / len(G), 4), "avg_p": round(sum(P) / len(G), 4),
-            "brier": round(sum((p - h) ** 2 for p, h in zip(P, H)) / len(G), 4), "by_market": bym}
+    out.update({"n": len(P_), "hit": round(sum(H) / len(H), 4), "avg_p": round(sum(P) / len(P), 4),
+                "brier": round(sum((p - h) ** 2 for p, h in zip(P, H)) / len(P), 4), "by_market": bym})
+    return out

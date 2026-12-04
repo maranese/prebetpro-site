@@ -669,3 +669,12 @@ window.PBP_I18N = {
   };
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+(function (I) {
+  var add = {
+    "it": {"lab_fb_h": "⚽ Calcio", "lab_tn_h": "🎾 Tennis", "lab_fb_rep_t": "Report calcio", "lab_band_t": "Eventi azzeccati per fascia di probabilità", "lab_band_h": "Probabilità", "lab_band_n": "Partite", "lab_band_m": "Modello", "lab_band_k": "Mercato", "lab_band_over": "Oltre il 75% (totale)", "lab_fb_rep_note": "Partite con previsione valutate: {n}. L'esito è quello dei 90 minuti. Obiettivo: oltre il 75% di eventi indovinati."},
+    "en": {"lab_fb_h": "⚽ Football", "lab_tn_h": "🎾 Tennis", "lab_fb_rep_t": "Football report", "lab_band_t": "Correct events by probability band", "lab_band_h": "Probability", "lab_band_n": "Matches", "lab_band_m": "Model", "lab_band_k": "Market", "lab_band_over": "Above 75% (total)", "lab_fb_rep_note": "Matches with a prediction graded: {n}. The result is the 90-minute one. Goal: over 75% of events guessed."},
+    "es": {"lab_fb_h": "⚽ Fútbol", "lab_tn_h": "🎾 Tenis", "lab_fb_rep_t": "Informe de fútbol", "lab_band_t": "Eventos acertados por franja de probabilidad", "lab_band_h": "Probabilidad", "lab_band_n": "Partidos", "lab_band_m": "Modelo", "lab_band_k": "Mercado", "lab_band_over": "Por encima del 75% (total)", "lab_fb_rep_note": "Partidos con previsión evaluados: {n}. El resultado es el de los 90 minutos. Objetivo: más del 75% de eventos acertados."},
+    "pt": {"lab_fb_h": "⚽ Futebol", "lab_tn_h": "🎾 Ténis", "lab_fb_rep_t": "Relatório de futebol", "lab_band_t": "Eventos acertados por faixa de probabilidade", "lab_band_h": "Probabilidade", "lab_band_n": "Jogos", "lab_band_m": "Modelo", "lab_band_k": "Mercado", "lab_band_over": "Acima de 75% (total)", "lab_fb_rep_note": "Jogos com previsão avaliados: {n}. O resultado é o dos 90 minutos. Objetivo: mais de 75% de eventos acertados."}
+  };
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);
