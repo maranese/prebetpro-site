@@ -317,7 +317,7 @@
     Promise.all([get("/day?date=" + day), day <= romeDate(0) ? get("/details?date=" + day, 60000).catch(function () { return null; }) : null]).then(function (r) {
       var d = r[0]; if (r[1]) M.det[day] = r[1];
       if (M.det[day]) (d.fixtures || []).forEach(function (f) {   // dettagli fermati in "live" su partite già finite: non mostrarli
-        var x = M.det[day][f.fixture.id]; if (x && x.live && FINAL.indexOf(f.fixture.status.short) >= 0) delete M.det[day][f.fixture.id];
+        var x = M.det[day][f.fixture.id]; if (x && x.live && !x.post && !x.fin && FINAL.indexOf(f.fixture.status.short) >= 0 && !(x.events && x.events.length)) delete M.det[day][f.fixture.id];
       });
       if (day !== M.day) return;
       M.fixtures = sortFx(d.fixtures || []); M.updated = d.updated;
