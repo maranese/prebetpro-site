@@ -7,7 +7,7 @@ nessuna chiamata API-Football in più, quindi nessun costo sul budget giornalier
 Regola approvata (02/12/2026), in prova nel Laboratorio e separata dal tennis:
  - confidenza alta con probabilità del mercato >= 70%;
  - confidenza media con probabilità del mercato >= 76%;
- - un solo pick per partita, sul mercato più probabile tra 1X2, doppia chance, over/under 1,5 e 2,5, gol di entrambe.
+ - un solo pick per partita, sul mercato più probabile tra 1X2, doppia chance, over/under 2,5 e gol di entrambe (over/under 1,5 esclusi).
 Il pick viene registrato UNA volta, prima del fischio d'inizio, e non viene più modificato.
 L'esito si valuta sul risultato dei 90 minuti (score.fulltime).
 """
@@ -24,8 +24,8 @@ FB_VOID = ("PST", "CANC", "ABD", "AWD", "WO")  # rinviata, annullata, sospesa, a
 
 def fb_markets(p):
     """Probabilità (in %) di tutti i mercati considerati, per chiave interna."""
+    # Over/Under 1,5 esclusi per scelta del 04/12: restano 1X2, doppia chance, O/U 2,5 e GG/NG
     out = {"home_win": p.get("home_win"), "draw": p.get("draw"), "away_win": p.get("away_win"),
-           "over_15": p.get("over_15"), "under_15": p.get("under_15"),
            "over_25": p.get("over_25"), "under_25": p.get("under_25"),
            "btts": p.get("btts"), "no_btts": p.get("no_btts")}
     for k, v in (p.get("double_chance") or {}).items():   # chiavi "12", "1x", "x2"
