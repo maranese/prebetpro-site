@@ -626,3 +626,8 @@ body.st-open { overflow: hidden; }
 .hero-sub b, .foot-claim b { color: var(--accent, #22c55e); font-weight: 800; }
 /* v47: Report, switch calcio/tennis che porta alla sezione */
 .rep-h2 { scroll-margin-top: 84px; }
+/* v35: laboratorio a esperimenti */
+.lab-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.lab-exp { flex-wrap: wrap; }
+.lab-exp button { white-space: nowrap; }
+#view-lab > .sub { margin: 0 0 12px; }

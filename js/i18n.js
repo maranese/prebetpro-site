@@ -705,3 +705,41 @@ window.PBP_I18N = {
   };
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+(function (I) {
+  var add = {
+    "it": {"lab_rep_t2": "Report dell'esperimento", "lab_rule": "Regola:", "lab_xprob": "Prova", "lab_pi": "Pi-rating", "lab_k_avgq": "probabilità del mercato", "lab_xwait": "Il report si riempirà man mano che i pick registrati da questo esperimento si concludono.", "lab_xnote": "Partite valutate: {n}. Il rendimento usa la quota registrata prima del fischio: è una misura dello studio, non un risultato reale.",
+      "lab_x0_tab": "Soglie", "lab_x0_t": "Soglie di confidenza", "lab_x0_m": "Usa le stesse previsioni del sito (modello Poisson) e verifica se soglie diverse da quelle dei Top Picks danno risultati migliori.",
+      "lab_xA_tab": "A · Sito + mercato", "lab_xA_t": "Modello del sito + mercato (1X2)", "lab_xA_m": "Media tra la probabilità del modello del sito e quella del mercato senza margine: unisce le informazioni dei due, come suggerito dalla letteratura.", "lab_xA_r": "esito 1X2 più probabile quando la media è almeno 55%.",
+      "lab_xB_tab": "B · Pi-rating", "lab_xB_t": "Pi-rating + mercato (1X2)", "lab_xB_m": "Rating dinamico di casa e trasferta per ogni squadra (Constantinou e Fenton), aggiornato dopo ogni partita in base allo scarto reti; la probabilità è mediata con quella del mercato.", "lab_xB_r": "esito 1X2 più probabile quando la media è almeno 75%.",
+      "lab_xC_tab": "C · Tiri e xG", "lab_xC_t": "Tiri, corner e xG (Over/Under 2,5)", "lab_xC_m": "Rating di attacco e difesa di ogni squadra su tiri, calci d'angolo e gol attesi (sul modello dei GAP rating di Wheatcroft): stimano quanto sarà aperta la partita.", "lab_xC_r": "Over o Under 2,5 quando la probabilità è almeno 65%.",
+      "lab_tn_tab": "Modello tennis"},
+    "en": {"lab_rep_t2": "Experiment report", "lab_rule": "Rule:", "lab_xprob": "Test", "lab_pi": "Pi-rating", "lab_k_avgq": "market probability", "lab_xwait": "The report will fill up as the picks recorded by this experiment finish.", "lab_xnote": "Matches graded: {n}. The return uses the odds recorded before kick-off: a study metric, not a real result.",
+      "lab_x0_tab": "Thresholds", "lab_x0_t": "Confidence thresholds", "lab_x0_m": "Uses the site's own predictions (Poisson model) and checks whether thresholds other than the Top Picks ones work better.",
+      "lab_xA_tab": "A · Site + market", "lab_xA_t": "Site model + market (1X2)", "lab_xA_m": "Average of the site model's probability and the no-margin market probability: it combines both sources, as suggested by the literature.", "lab_xA_r": "most likely 1X2 outcome when the average is at least 55%.",
+      "lab_xB_tab": "B · Pi-rating", "lab_xB_t": "Pi-rating + market (1X2)", "lab_xB_m": "Dynamic home and away rating for each team (Constantinou and Fenton), updated after every match from the goal difference; the probability is averaged with the market's.", "lab_xB_r": "most likely 1X2 outcome when the average is at least 75%.",
+      "lab_xC_tab": "C · Shots and xG", "lab_xC_t": "Shots, corners and xG (Over/Under 2.5)", "lab_xC_m": "Attack and defence ratings for each team on shots, corners and expected goals (after Wheatcroft's GAP ratings): they estimate how open the match will be.", "lab_xC_r": "Over or Under 2.5 when the probability is at least 65%.",
+      "lab_tn_tab": "Tennis model"},
+    "es": {"lab_rep_t2": "Informe del experimento", "lab_rule": "Regla:", "lab_xprob": "Prueba", "lab_pi": "Pi-rating", "lab_k_avgq": "probabilidad del mercado", "lab_xwait": "El informe se irá llenando a medida que terminen los picks registrados por este experimento.", "lab_xnote": "Partidos evaluados: {n}. El rendimiento usa la cuota registrada antes del inicio: es una medida del estudio, no un resultado real.",
+      "lab_x0_tab": "Umbrales", "lab_x0_t": "Umbrales de confianza", "lab_x0_m": "Usa las mismas previsiones de la web (modelo Poisson) y comprueba si umbrales distintos de los Top Picks funcionan mejor.",
+      "lab_xA_tab": "A · Web + mercado", "lab_xA_t": "Modelo de la web + mercado (1X2)", "lab_xA_m": "Media entre la probabilidad del modelo de la web y la del mercado sin margen: combina ambas fuentes, como sugiere la literatura.", "lab_xA_r": "resultado 1X2 más probable cuando la media es de al menos 55%.",
+      "lab_xB_tab": "B · Pi-rating", "lab_xB_t": "Pi-rating + mercado (1X2)", "lab_xB_m": "Rating dinámico de local y visitante para cada equipo (Constantinou y Fenton), actualizado tras cada partido según la diferencia de goles; la probabilidad se promedia con la del mercado.", "lab_xB_r": "resultado 1X2 más probable cuando la media es de al menos 75%.",
+      "lab_xC_tab": "C · Tiros y xG", "lab_xC_t": "Tiros, córners y xG (Más/Menos 2,5)", "lab_xC_m": "Ratings de ataque y defensa de cada equipo con tiros, córners y goles esperados (según los GAP ratings de Wheatcroft): estiman lo abierto que será el partido.", "lab_xC_r": "Más o Menos de 2,5 cuando la probabilidad es de al menos 65%.",
+      "lab_tn_tab": "Modelo de tenis"},
+    "pt": {"lab_rep_t2": "Relatório da experiência", "lab_rule": "Regra:", "lab_xprob": "Teste", "lab_pi": "Pi-rating", "lab_k_avgq": "probabilidade do mercado", "lab_xwait": "O relatório vai sendo preenchido à medida que terminam os palpites registados por esta experiência.", "lab_xnote": "Jogos avaliados: {n}. O rendimento usa a odd registada antes do início: é uma medida do estudo, não um resultado real.",
+      "lab_x0_tab": "Limiares", "lab_x0_t": "Limiares de confiança", "lab_x0_m": "Usa as mesmas previsões do site (modelo Poisson) e verifica se limiares diferentes dos Top Picks funcionam melhor.",
+      "lab_xA_tab": "A · Site + mercado", "lab_xA_t": "Modelo do site + mercado (1X2)", "lab_xA_m": "Média entre a probabilidade do modelo do site e a do mercado sem margem: combina as duas fontes, como sugere a literatura.", "lab_xA_r": "resultado 1X2 mais provável quando a média é de pelo menos 55%.",
+      "lab_xB_tab": "B · Pi-rating", "lab_xB_t": "Pi-rating + mercado (1X2)", "lab_xB_m": "Rating dinâmico de casa e fora para cada equipa (Constantinou e Fenton), atualizado após cada jogo pela diferença de golos; a probabilidade é a média com a do mercado.", "lab_xB_r": "resultado 1X2 mais provável quando a média é de pelo menos 75%.",
+      "lab_xC_tab": "C · Remates e xG", "lab_xC_t": "Remates, cantos e xG (Mais/Menos 2,5)", "lab_xC_m": "Ratings de ataque e defesa de cada equipa com remates, cantos e golos esperados (segundo os GAP ratings de Wheatcroft): estimam quão aberto será o jogo.", "lab_xC_r": "Mais ou Menos de 2,5 quando a probabilidade é de pelo menos 65%.",
+      "lab_tn_tab": "Modelo de ténis"}
+  };
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);
+(function (I) {
+  var add = {
+    "it": {"lab_x0_r": "confidenza alta con probabilità almeno 70%, media almeno 76%; un pick per partita sul mercato più probabile tra 1X2, doppia chance, Over/Under 2,5 e GG/NG.", "lab_tn_r": "probabilità del modello almeno 60%, superiore a quella implicita nella quota di 3–15 punti, quota almeno 1.50; esclusi i tornei ITF."},
+    "en": {"lab_x0_r": "high confidence with probability at least 70%, medium at least 76%; one pick per match on the most likely market among 1X2, double chance, Over/Under 2.5 and BTTS.", "lab_tn_r": "model probability at least 60%, 3–15 points above the probability implied by the odds, odds at least 1.50; ITF tournaments excluded."},
+    "es": {"lab_x0_r": "confianza alta con probabilidad de al menos 70%, media de al menos 76%; un pick por partido en el mercado más probable entre 1X2, doble oportunidad, Más/Menos 2,5 y ambos marcan.", "lab_tn_r": "probabilidad del modelo de al menos 60%, 3–15 puntos por encima de la implícita en la cuota, cuota de al menos 1.50; excluidos los torneos ITF."},
+    "pt": {"lab_x0_r": "confiança alta com probabilidade de pelo menos 70%, média de pelo menos 76%; um palpite por jogo no mercado mais provável entre 1X2, dupla hipótese, Mais/Menos 2,5 e ambas marcam.", "lab_tn_r": "probabilidade do modelo de pelo menos 60%, 3–15 pontos acima da implícita na odd, odd de pelo menos 1.50; torneios ITF excluídos."}
+  };
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);

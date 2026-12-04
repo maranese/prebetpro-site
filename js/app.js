@@ -450,9 +450,10 @@
   var pendingMatch = null;
 
   /* ---------- Sperimentazione: modello tennis indipendente (solo studio) ---------- */
-  var LAB = { day: romeDate(0) };
+  var LAB = { day: romeDate(0), sp: "fb", exp: { fb: "base", tn: "tn" } };
   var FB_LBL = { home_win: "1", draw: "X", away_win: "2", "12": "12", "1x": "1X", "x2": "X2", over_15: "O 1.5", under_15: "U 1.5", over_25: "O 2.5", under_25: "U 2.5", btts: "GG", no_btts: "NG" };
   function labPct(v) { return v == null ? "—" : Math.round(v * 100) + "%"; }
+  function labSigned(v) { return v == null ? "—" : (v >= 0 ? "+" : "") + Math.round(v * 100) + "%"; }
   function labBandTable(B, withMkt) {
     if (!B || !B.bands) return "";
     var rng = function (b) { return Math.round(b.lo * 100) + "–" + Math.min(100, Math.round(b.hi * 100)) + "%"; };
@@ -460,48 +461,104 @@
     var body = B.bands.map(function (b) { return row(rng(b), b); }).join("") + row(T("lab_band_over"), B.over75 || { n: 0 }, "lab-over");
     return '<table class="ptable lab-band"><thead><tr><th>' + T("lab_band_h") + '</th><th class="num">' + T("lab_band_n") + '</th><th class="num">' + T("lab_band_m") + "</th>" + (withMkt ? '<th class="num">' + T("lab_band_k") + "</th>" : "") + "</tr></thead><tbody>" + body + "</tbody></table>";
   }
-  function loadLab() {
-    daySeg($("lab-day"), [-1, 0, 1], LAB.day, function (d) { LAB.day = d; loadLab(); });
-    var day = LAB.day, box = $("lab-picks"), fbBox = $("lab-fb"), rb = $("lab-report"), fbRep = $("lab-fb-rep");
-    loading(box); loading(fbBox);
-    get("/lab?date=" + day, 60000).then(function (doc) {
-      if (day !== LAB.day) return;
-      var L = Object.keys(doc.preds || {}).map(function (k) { return doc.preds[k]; }).filter(function (x) { return x.pick; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); });
-      box.innerHTML = L.length ? '<div class="lab-grid">' + L.map(function (x) {
-        var pk = x.pick, who = pk.side === "a" ? x.a : x.b, opp = pk.side === "a" ? x.b : x.a, won = x.res === 0 || x.res === 1 ? ((pk.side === "a") === (x.res === 1)) : null;
-        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "null" ? '<span class="lab-res">' + T("lab_null_" + (x.null || "canc")) + "</span>": x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
-        return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc((x.tour || "").toUpperCase()) + "</span><span class=\"muted small\">" + fmtTime(x.st) + " · " + esc(x.lg) + "</span>" + badge + "</div>" +
-          '<div class="lab-who"><b>' + esc(who) + '</b> <span class="muted">vs ' + esc(opp) + "</span></div>" +
-          '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(pk.p * 100) + "%</b></span><span>" + T("lab_market") + " <b>" + Math.round(pk.q * 100) + "%</b></span><span>" + T("lab_odds") + " <b>" + Number(pk.odds).toFixed(2) + "</b></span></div></div>";
-      }).join("") + "</div>" : empty(T("lab_none"));
-      var FB = Object.keys(doc.fb || {}).map(function (k) { return doc.fb[k]; }).filter(function (x) { return x.pick !== false; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); });
-      fbBox.innerHTML = FB.length ? '<div class="lab-grid">' + FB.map(function (x) {
-        var won = x.res === 0 || x.res === 1 ? x.res === 1 : null;
-        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "null" ? '<span class="lab-res">' + T("lab_null_" + (x.null || "canc")) + "</span>": x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
-        return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc(FB_LBL[x.m] || x.m) + "</span><span class=\"muted small\">" + fmtTime(x.st) + " · " + esc(x.lg) + "</span>" + badge + "</div>" +
-          '<div class="lab-who"><b>' + esc(x.a) + '</b> <span class="muted">vs ' + esc(x.b) + "</span></div>" +
-          '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(x.p * 100) + "%</b></span><span>" + T("lab_conf") + " <b>" + esc(T("cf_" + (x.conf || "low")[0])) + "</b></span>" + (x.score ? "<span>" + T("lab_score") + " <b>" + esc(x.score) + "</b></span>" : "") + "</div></div>";
-      }).join("") + "</div>" : empty(T("lab_fb_none"));
-    }).catch(function (e) { fail(box, e); fail(fbBox, e); });
-    get("/lab/report", 120000).then(function (r) {
-      var a = r.all || {}, p = r.picks || {}, f = r.fb || {};
-      if (!a.n && !p.n) { rb.innerHTML = empty(T("lab_rep_wait")); }
-      else {
-        rb.innerHTML = '<h3 class="sub-title">' + T("lab_rep_picks") + '</h3><div class="kpis">' + kpi(p.n || 0, T("lab_k_n")) + kpi(labPct(p.hit), T("lab_k_hit"), "win") + kpi(labPct(p.avg_p), T("lab_k_avgp")) + kpi(p.roi == null ? "—" : (p.roi >= 0 ? "+" : "") + Math.round(p.roi * 100) + "%", T("lab_k_roi")) + "</div>" +
-          '<h3 class="sub-title">' + T("lab_rep_all") + '</h3><div class="kpis">' + kpi(a.n || 0, T("lab_k_all")) + kpi(labPct(a.hit), T("lab_k_model")) + kpi(labPct(a.market_hit), T("lab_k_mkt")) + kpi(a.brier == null ? "—" : a.brier.toFixed(3), T("lab_k_brier")) + "</div>" +
-          '<h3 class="sub-title">' + T("lab_band_t") + "</h3>" + labBandTable(r.tn_bands, true) +
-          '<p class="small muted">' + T("lab_rep_note", { d: fmtDay(r.since || "") }) + "</p>";
-      }
-      var fo = f.all && f.all.over75 ? f.all.over75 : { n: 0 };
-      if (!f.n && !fo.n) { fbRep.innerHTML = empty(T("lab_rep_wait")); }
-      else {
-        fbRep.innerHTML = '<h3 class="sub-title">' + T("lab_rep_picks") + '</h3><div class="kpis">' + kpi(f.n || 0, T("lab_k_n")) + kpi(labPct(f.hit), T("lab_k_hit"), "win") + kpi(labPct(f.avg_p), T("lab_k_avgp")) + kpi(f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")) + "</div>" +
-          '<h3 class="sub-title">' + T("lab_band_t") + "</h3>" + labBandTable(f.all, false) +
-          (f.mkt ? '<h3 class="sub-title">' + T("lab_mk_t") + '</h3><div class="kpis">' + kpi(f.mkt.n, T("lab_k_all")) + kpi(labPct(f.mkt.model_hit), T("lab_k_model")) + kpi(labPct(f.mkt.market_hit), T("lab_k_mkt")) + kpi(f.mkt.brier_model.toFixed(3), T("lab_mk_bm")) + kpi(f.mkt.brier_market.toFixed(3), T("lab_mk_bk")) + "</div>" : "") +
-          '<p class="small muted">' + T("lab_fb_rep_note", { n: f.n_obs || 0 }) + "</p>";
-      }
-    }).catch(function () { rb.innerHTML = empty(T("lab_rep_wait")); fbRep.innerHTML = empty(T("lab_rep_wait")); });
+  function labBadge(res, won, nullCode) {
+    return won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : res === "null" ? '<span class="lab-res">' + T("lab_null_" + (nullCode || "canc")) + "</span>" : res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
   }
+  function labCard(c) {
+    return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc(c.tag) + '</span><span class="muted small">' + fmtTime(c.st) + " · " + esc(c.lg) + "</span>" + c.badge + "</div>" +
+      '<div class="lab-who"><b>' + esc(c.who) + '</b> <span class="muted">vs ' + esc(c.opp) + "</span></div>" +
+      '<div class="lab-nums">' + c.nums.filter(function (n) { return n[1] != null && n[1] !== ""; }).map(function (n) { return "<span>" + n[0] + " <b>" + n[1] + "</b></span>"; }).join("") + "</div></div>";
+  }
+  function fbList(doc) { return Object.keys(doc.fb || {}).map(function (k) { return doc.fb[k]; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); }); }
+  function fbExp(k) {
+    return {
+      id: k, sp: "fb", tab: "lab_x" + k + "_tab", title: "lab_x" + k + "_t", method: "lab_x" + k + "_m", rule: "lab_x" + k + "_r", status: "lab_status3",
+      picks: function (doc) {
+        return fbList(doc).filter(function (x) { return x.x && x.x[k] && x.x[k].pick; }).map(function (x) {
+          var e = x.x[k], won = e.res === 0 || e.res === 1 ? e.res === 1 : null;
+          return { st: x.st, lg: x.lg, tag: FB_LBL[e.m] || e.m, who: x.a, opp: x.b, badge: labBadge(e.res, won, x.null),
+            nums: [[T("lab_xprob"), Math.round(e.p * 100) + "%"], k === "B" && e.pm != null ? [T("lab_pi"), Math.round(e.pm * 100) + "%"] : [""], [T("lab_market"), e.q != null ? Math.round(e.q * 100) + "%" : null], [T("lab_odds"), e.o ? Number(e.o).toFixed(2) : null], [T("lab_score"), x.score || null]] };
+        });
+      },
+      report: function (r) {
+        var f = (r.fbx || {})[k] || {};
+        return { has: !!(f.n || f.n_obs), kpis: [[f.n || 0, T("lab_k_n")], [labPct(f.hit), T("lab_k_hit"), "win"], [labPct(f.avg_p), T("lab_k_avgp")], [labPct(f.avg_q), T("lab_k_avgq")], [labSigned(f.roi), T("lab_k_roi")]],
+          bands: labBandTable(f.all, false), note: T("lab_xnote", { n: f.n_obs || 0 }) };
+      }
+    };
+  }
+  var EXPS = {
+    fb: [
+      { id: "base", sp: "fb", tab: "", title: "", method: "", rule: "", status: "",
+        picks: function (doc) {
+          return fbList(doc).filter(function (x) { return x.pick !== false; }).map(function (x) {
+            var won = x.res === 0 || x.res === 1 ? x.res === 1 : null;
+            return { st: x.st, lg: x.lg, tag: FB_LBL[x.m] || x.m, who: x.a, opp: x.b, badge: labBadge(x.res, won, x.null),
+              nums: [[T("lab_model"), Math.round(x.p * 100) + "%"], [T("lab_conf"), T("cf_" + (x.conf || "low")[0])], [T("lab_score"), x.score || null]] };
+          });
+        },
+        report: function (r) {
+          var f = r.fb || {};
+          var mk = f.mkt ? [[f.mkt.n, T("lab_k_all")], [labPct(f.mkt.model_hit), T("lab_k_model")], [labPct(f.mkt.market_hit), T("lab_k_mkt")], [f.mkt.brier_model.toFixed(3), T("lab_mk_bm")], [f.mkt.brier_market.toFixed(3), T("lab_mk_bk")]] : null;
+          return { has: !!(f.n || f.n_obs), kpis: [[f.n || 0, T("lab_k_n")], [labPct(f.hit), T("lab_k_hit"), "win"], [labPct(f.avg_p), T("lab_k_avgp")], [f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")]],
+            bands: labBandTable(f.all, false), mk: mk, mkTitle: T("lab_mk_t"), note: T("lab_fb_rep_note", { n: f.n_obs || 0 }) };
+        } },
+      fbExp("A"), fbExp("B"), fbExp("C")
+    ],
+    tn: [
+      { id: "tn", sp: "tn", tab: "", title: "", method: "", rule: "", status: "",
+        picks: function (doc) {
+          return Object.keys(doc.preds || {}).map(function (k) { return doc.preds[k]; }).filter(function (x) { return x.pick; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); }).map(function (x) {
+            var pk = x.pick, won = x.res === 0 || x.res === 1 ? ((pk.side === "a") === (x.res === 1)) : null;
+            return { st: x.st, lg: x.lg, tag: (x.tour || "").toUpperCase(), who: pk.side === "a" ? x.a : x.b, opp: pk.side === "a" ? x.b : x.a, badge: labBadge(x.res, won, x.null),
+              nums: [[T("lab_model"), Math.round(pk.p * 100) + "%"], [T("lab_market"), Math.round(pk.q * 100) + "%"], [T("lab_odds"), Number(pk.odds).toFixed(2)]] };
+          });
+        },
+        report: function (r) {
+          var a = r.all || {}, p = r.picks || {};
+          return { has: !!(a.n || p.n), kpis: [[p.n || 0, T("lab_k_n")], [labPct(p.hit), T("lab_k_hit"), "win"], [labPct(p.avg_p), T("lab_k_avgp")], [labSigned(p.roi), T("lab_k_roi")]],
+            bands: labBandTable(r.tn_bands, true), mk: [[a.n || 0, T("lab_k_all")], [labPct(a.hit), T("lab_k_model")], [labPct(a.market_hit), T("lab_k_mkt")], [a.brier == null ? "—" : a.brier.toFixed(3), T("lab_k_brier")]], mkTitle: T("lab_rep_all"),
+            note: T("lab_rep_note", { d: fmtDay(r.since || "") }) };
+        } }
+    ]
+  };
+  function labExpText(e) {
+    if (e.id === "base") return { tab: T("lab_x0_tab"), title: T("lab_x0_t"), method: T("lab_x0_m"), rule: T("lab_x0_r"), status: T("lab_status3") };
+    if (e.id === "tn") return { tab: T("lab_tn_tab"), title: T("lab_tn_title"), method: T("lab_tn_text"), rule: T("lab_tn_r"), status: T("lab_status2") };
+    return { tab: T(e.tab), title: T(e.title), method: T(e.method), rule: T(e.rule), status: T(e.status) };
+  }
+  function loadLab() {
+    var list = EXPS[LAB.sp], cur = list.filter(function (e) { return e.id === LAB.exp[LAB.sp]; })[0] || list[0], tx = labExpText(cur);
+    // switch sport
+    Array.prototype.forEach.call(document.querySelectorAll("#lab-sw .sw-btn"), function (b) { var on = b.getAttribute("data-labsw") === LAB.sp; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    // schede esperimento
+    var ex = $("lab-exp"); ex.hidden = list.length < 2;
+    ex.innerHTML = list.map(function (e) { return '<button type="button" class="' + (e.id === cur.id ? "on" : "") + '" data-exp="' + e.id + '">' + esc(labExpText(e).tab) + "</button>"; }).join("");
+    daySeg($("lab-day"), [-1, 0, 1], LAB.day, function (d) { LAB.day = d; loadLab(); });
+    $("lab-head").innerHTML = "<h2>" + (cur.sp === "fb" ? "⚽ " : "🎾 ") + esc(tx.title) + ' <span class="lab-tag">' + esc(tx.status) + "</span></h2><p>" + esc(tx.method) + '</p><p class="small muted"><b>' + T("lab_rule") + "</b> " + esc(tx.rule) + "</p>";
+    var box = $("lab-picks"), rb = $("lab-report"), day = LAB.day, key = cur.id; loading(box); loading(rb);
+    get("/lab?date=" + day, 60000).then(function (doc) {
+      if (day !== LAB.day || key !== LAB.exp[LAB.sp]) return;
+      var L = cur.picks(doc || {});
+      box.innerHTML = L.length ? '<div class="lab-grid">' + L.map(labCard).join("") + "</div>" : empty(T("lab_none"));
+    }).catch(function (e) { fail(box, e); });
+    get("/lab/report", 120000).then(function (r) {
+      if (key !== LAB.exp[LAB.sp]) return;
+      var R = cur.report(r || {});
+      if (!R.has) { rb.innerHTML = empty(T("lab_xwait")); return; }
+      var kp = function (a) { return '<div class="kpis">' + a.map(function (x) { return kpi(x[0], x[1], x[2]); }).join("") + "</div>"; };
+      rb.innerHTML = kp(R.kpis) + '<h3 class="sub-title">' + T("lab_band_t") + "</h3>" + R.bands + (R.mk ? '<h3 class="sub-title">' + esc(R.mkTitle) + "</h3>" + kp(R.mk) : "") + '<p class="small muted">' + R.note + "</p>";
+    }).catch(function () { rb.innerHTML = empty(T("lab_xwait")); });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var v = $("view-lab"); if (!v) return;
+    v.addEventListener("click", function (e) {
+      var s = e.target.closest ? e.target.closest("[data-labsw]") : null;
+      if (s) { e.stopPropagation(); LAB.sp = s.getAttribute("data-labsw"); loadLab(); return; }
+      var x = e.target.closest ? e.target.closest("[data-exp]") : null;
+      if (x) { e.stopPropagation(); LAB.exp[LAB.sp] = x.getAttribute("data-exp"); loadLab(); }
+    });
+  });
 
   /* ---------- interruttore Calcio / Tennis (Home: anteprima; pagina Partite: liste complete) ---------- */
   var SWS = { hm: "fb", mt: "fb", pr: "fb" };

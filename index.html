@@ -195,43 +195,24 @@
 
 <!-- ================= LABORATORIO ================= -->
 <div class="view" id="view-lab" hidden>
-  <div class="sec-head">
-    <h1>🧪 <span data-i18n="lab_title">Laboratorio</span></h1>
-    <p class="sub" data-i18n="lab_sub">Il nostro laboratorio: qui mettiamo alla prova nuovi modelli prima di usarli nei pronostici ufficiali.</p>
+  <div class="sec-head sw-head">
+    <h1 class="sw-title">🧪 <span data-i18n="lab_title">Laboratorio</span></h1>
+    <div class="sw" role="tablist" aria-label="Sport" id="lab-sw">
+      <button type="button" class="sw-btn on" data-labsw="fb" role="tab" aria-selected="true">⚽ <span data-i18n="sw_fb">Calcio</span></button>
+      <button type="button" class="sw-btn" data-labsw="tn" role="tab" aria-selected="false">🎾 <span data-i18n="sw_tn">Tennis</span></button>
+    </div>
   </div>
+  <p class="sub" data-i18n="lab_sub">Il nostro laboratorio: qui mettiamo alla prova nuovi modelli prima di usarli nei pronostici ufficiali.</p>
   <div class="lab-warn" role="note"><b data-i18n="lab_warn_t">⚠️ Solo studi, non consigli</b><span data-i18n="lab_warn">I pronostici di questa pagina sono esperimenti in corso di verifica. Non sono consigliati da seguire e non fanno parte dei Top Picks né del Report ufficiale.</span></div>
-  <div class="toolbar"><div class="seg" id="lab-day"></div></div>
-
-  <h2 class="rep-h2" data-i18n="lab_fb_h">⚽ Calcio</h2>
-  <section class="lab-card">
-    <h2>🔬 <span data-i18n="lab_fb_title">Pick sperimentali</span> <span class="lab-tag" data-i18n="lab_status3">Prova in parallelo</span></h2>
-    <p class="small muted" data-i18n="lab_fb_note">Stesse previsioni del sito, con soglie di prova: confidenza alta con probabilità almeno 70%, media almeno 76%. Un pick per partita sul mercato più probabile, registrato prima del fischio d'inizio.</p>
-    <div id="lab-fb"></div>
-  </section>
-  <section class="lab-card">
-    <h2>📈 <span data-i18n="lab_fb_rep_t">Report calcio</span></h2>
-    <div id="lab-fb-rep"><div class="empty" data-i18n="lab_rep_soon">Qui seguirai, giorno per giorno, quanto il modello ci azzecca.</div></div>
-  </section>
-
-  <h2 class="rep-h2" data-i18n="lab_tn_h">🎾 Tennis</h2>
-  <section class="lab-card">
-    <h2>🎾 <span data-i18n="lab_tn_title">Modello tennis indipendente</span> <span class="lab-tag" data-i18n="lab_status2">Attivo · in studio</span></h2>
-    <p data-i18n="lab_tn_text">Un modello statistico tutto nostro, che non parte dalle quote dei bookmaker: valuta ogni giocatore in base ai risultati passati, alla superficie, allo stato di forma, agli scontri diretti e ai giorni di riposo.</p>
-    <ul class="lab-list">
-      <li data-i18n="lab_li1">Si aggiorna dopo ogni partita conclusa.</li>
-      <li data-i18n="lab_li2">Ogni settimana confronta le sue previsioni con i risultati reali e ricalibra i propri parametri.</li>
-      <li data-i18n="lab_li3">Confronta le sue probabilità con le quote di mercato, per capire dove trova valore a quote più alte.</li>
-      <li data-i18n="lab_li4">Quando i risultati saranno solidi e verificati, potrà entrare nei pronostici ufficiali di tennis e calcio.</li>
-    </ul>
-  </section>
+  <div class="toolbar lab-bar"><div class="seg lab-exp" id="lab-exp" role="tablist"></div><div class="seg" id="lab-day"></div></div>
+  <section class="lab-card" id="lab-head"></section>
   <section class="lab-card">
     <h2>🔬 <span data-i18n="lab_picks_title">Pick sperimentali</span></h2>
-    <p class="small muted" data-i18n="lab_picks_note">Scelti quando la probabilità del modello è almeno 60%, supera quella implicita nella quota di 3–15 punti e la quota è almeno 1.50. Registrati una sola volta prima dell'inizio.</p>
     <div id="lab-picks"></div>
   </section>
   <section class="lab-card">
-    <h2>📈 <span data-i18n="lab_rep_title">Report tennis</span></h2>
-    <div id="lab-report"><div class="empty" data-i18n="lab_rep_soon">Qui seguirai, giorno per giorno, quanto il modello ci azzecca.</div></div>
+    <h2>📈 <span data-i18n="lab_rep_t2">Report dell'esperimento</span></h2>
+    <div id="lab-report"></div>
   </section>
 </div>
 
@@ -356,7 +337,7 @@
 
 <button id="back-to-top" class="icon-btn fab" type="button" aria-label="Top">↑</button>
 
-<script src="js/i18n.js?v=54" defer></script>
-<script src="js/app.js?v=54" defer></script>
+<script src="js/i18n.js?v=55" defer></script>
+<script src="js/app.js?v=55" defer></script>
 </body>
 </html>

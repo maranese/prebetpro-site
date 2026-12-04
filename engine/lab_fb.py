@@ -114,9 +114,22 @@ def espn_market(fx):
         if None in (h, a, dr):
             return None
         t = h + a + dr
-        return [round(h / t, 4), round(dr / t, 4), round(a / t, 4)]
+        out = {"x": [round(h / t, 4), round(dr / t, 4), round(a / t, 4)],
+               "o": {"h": _dec((pc.get("homeTeamOdds") or {}).get("moneyLine")), "d": _dec((pc.get("drawOdds") or {}).get("moneyLine")),
+                     "a": _dec((pc.get("awayTeamOdds") or {}).get("moneyLine"))}}
+        if pc.get("overUnder") == 2.5 and pc.get("overOdds") is not None and pc.get("underOdds") is not None:
+            ov, un = _ml(pc["overOdds"]), _ml(pc["underOdds"])
+            out["ou"] = round(ov / (ov + un), 4); out["o"]["ov"] = _dec(pc["overOdds"]); out["o"]["un"] = _dec(pc["underOdds"])
+        return out
     except Exception:
         return None
+
+
+def _dec(x):
+    """Quota americana -> decimale."""
+    if x is None:
+        return None
+    x = float(x); return round(1 + x / 100, 3) if x > 0 else round(1 + 100 / -x, 3)
 
 
 def fb_best(fx):
@@ -143,7 +156,29 @@ def fb_pick(fx):
     return (m, v) if v >= need else None
 
 
-def fb_update(docs, now, get_day, offsets):
+EXP_MIN = {"A": 0.55, "B": 0.75, "C": 0.65}   # soglie delle prove (approvate il 04/12)
+X_KEY = {0: ("home_win", "h"), 1: ("draw", "d"), 2: ("away_win", "a")}
+
+
+def fb_experiments(fx, rec, mk, fd):
+    """Prove calcio: A = modello del sito + mercato (1X2), B = pi-rating + mercato (1X2), C = tiri/corner/xG (Over/Under 2,5)."""
+    X = {}
+    mx = (mk or {}).get("x"); od = (mk or {}).get("o") or {}
+    if rec.get("x12") and mx:
+        b = [(rec["x12"][i] + mx[i]) / 2 for i in range(3)]; i = max(range(3), key=lambda k: b[k])
+        X["A"] = {"m": X_KEY[i][0], "p": round(b[i], 4), "q": mx[i], "o": od.get(X_KEY[i][1]), "pick": b[i] >= EXP_MIN["A"]}
+    pr = fd(fx) if fd else None
+    if pr and pr.get("x") and mx:
+        b = [(pr["x"][i] + mx[i]) / 2 for i in range(3)]; i = max(range(3), key=lambda k: b[k])
+        X["B"] = {"m": X_KEY[i][0], "p": round(b[i], 4), "q": mx[i], "o": od.get(X_KEY[i][1]), "pm": round(pr["x"][i], 4), "pick": b[i] >= EXP_MIN["B"]}
+    if pr and pr.get("ov") is not None:
+        po = pr["ov"]; over = po >= 0.5; p = po if over else 1 - po
+        q = (mk or {}).get("ou"); q = (q if over else 1 - q) if q is not None else None
+        X["C"] = {"m": "over_25" if over else "under_25", "p": round(p, 4), "q": q, "o": od.get("ov" if over else "un"), "pick": p >= EXP_MIN["C"]}
+    return X
+
+
+def fb_update(docs, now, get_day, offsets, fd=None):
     """Registra i nuovi pick e valuta quelli conclusi. Modifica `docs` (date -> documento del Lab)."""
     n_new = n_done = 0
     for off in offsets:
@@ -175,8 +210,19 @@ def fb_update(docs, now, get_day, offsets):
                     rec["x12"] = [round(p1["home_win"] / 100, 4), round(p1["draw"] / 100, 4), round(p1["away_win"] / 100, 4)]
                     mk = espn_market(fx)
                     if mk:
-                        rec["mk"] = mk
+                        rec["mk"] = mk["x"]
+                    xp = fb_experiments(fx, rec, mk, fd)
+                    if xp:
+                        rec["x"] = xp
                 fbm[fid] = rec; n_new += 1
+            elif "x" not in rec and not rec.get("rec") and now < kick:
+                p1 = fx.get("predictions") or {}      # prove A/B/C aggiunte una sola volta, prima del fischio
+                if "x12" not in rec and all(isinstance(p1.get(k), (int, float)) for k in ("home_win", "draw", "away_win")):
+                    rec["x12"] = [round(p1["home_win"] / 100, 4), round(p1["draw"] / 100, 4), round(p1["away_win"] / 100, 4)]
+                mk = espn_market(fx)
+                if mk and "mk" not in rec:
+                    rec["mk"] = mk["x"]
+                rec["x"] = fb_experiments(fx, rec, mk, fd)
             if rec["res"] is None:
                 if short in FB_FINISHED:
                     sc = (fx.get("score") or {}).get("fulltime") or {}
@@ -186,9 +232,13 @@ def fb_update(docs, now, get_day, offsets):
                     if H is None or A is None:
                         continue
                     rec["res"] = 1 if fb_grade(rec["m"], H, A) else 0
+                    for e in (rec.get("x") or {}).values():
+                        e["res"] = 1 if fb_grade(e["m"], H, A) else 0
                     rec["out"] = "h" if H > A else ("d" if H == A else "a")
                     rec["score"] = f"{H}-{A}"; n_done += 1
                 elif short in FB_VOID:
+                    for e in (rec.get("x") or {}).values():
+                        e["res"] = "null"
                     rec["res"] = "null"; rec["null"] = {"PST": "post", "CANC": "canc", "ABD": "susp", "SUSP": "susp", "INT": "susp", "AWD": "wo", "WO": "wo"}.get(short, "canc"); n_done += 1
     print("calcio lab: nuovi pick", n_new, "esiti", n_done)
 
@@ -240,4 +290,26 @@ def fb_stats(recs):
                       "market_hit": round(sum(am(r["mk"]) == k[r["out"]] for r in M) / len(M), 4),
                       "brier_model": round(sum(bri(r["x12"], r["out"]) for r in M) / len(M), 4),
                       "brier_market": round(sum(bri(r["mk"], r["out"]) for r in M) / len(M), 4)}
+    return out
+
+
+def exp_stats(recs, k):
+    """Statistiche di una prova: pick valutati, azzeccati, probabilità media, rendimento sulla quota registrata, mercato, fasce."""
+    E = [r["x"][k] for r in recs if (r.get("x") or {}).get(k) and r["x"][k].get("res") in (0, 1)]
+    P = [e for e in E if e.get("pick")]
+    out = {"n_obs": len(E), "all": bands([dict(p=e["p"], hit=bool(e["res"]), mkt=None) for e in E])}
+    if not P:
+        out["n"] = 0; return out
+    out.update({"n": len(P), "hit": round(sum(e["res"] for e in P) / len(P), 4), "avg_p": round(sum(e["p"] for e in P) / len(P), 4)})
+    Q = [e for e in P if e.get("q") is not None]
+    if Q:
+        out["avg_q"] = round(sum(e["q"] for e in Q) / len(Q), 4)
+    O = [e for e in P if e.get("o")]
+    if O:
+        out["roi"] = round(sum((e["o"] - 1) if e["res"] == 1 else -1 for e in O) / len(O), 4); out["n_odds"] = len(O)
+        out["avg_odds"] = round(sum(e["o"] for e in O) / len(O), 3)
+    bym = {}
+    for e in P:
+        bym.setdefault(e["m"], [0, 0]); bym[e["m"]][0] += 1; bym[e["m"]][1] += e["res"]
+    out["by_market"] = bym
     return out
