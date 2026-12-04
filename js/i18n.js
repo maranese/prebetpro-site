@@ -660,3 +660,12 @@ window.PBP_I18N = {
     "es": {"tn_post": "Aplazado (se juega otro día)", "tn_post_s": "Apl."}, "pt": {"tn_post": "Adiado (joga-se noutro dia)", "tn_post_s": "Adiad."}};
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+(function (I) {
+  var add = {
+    "it": {"lab_status3": "Prova in parallelo", "lab_fb_title": "Calcio – pick sperimentali", "lab_fb_note": "Stesse previsioni del sito, con soglie di prova: confidenza alta con probabilità almeno 70%, media almeno 76%. Un pick per partita sul mercato più probabile, registrato prima del fischio d'inizio. Usa lo stesso selettore del giorno.", "lab_fb_none": "Nessun pick sperimentale di calcio per questo giorno.", "lab_conf": "Confidenza", "lab_score": "Risultato", "lab_fb_rep": "Calcio – pick sperimentali"},
+    "en": {"lab_status3": "Parallel test", "lab_fb_title": "Football – experimental picks", "lab_fb_note": "Same predictions as the site, with test thresholds: high confidence with probability at least 70%, medium at least 76%. One pick per match on the most likely market, recorded before kick-off. Uses the same day selector.", "lab_fb_none": "No experimental football picks for this day.", "lab_conf": "Confidence", "lab_score": "Result", "lab_fb_rep": "Football – experimental picks"},
+    "es": {"lab_status3": "Prueba en paralelo", "lab_fb_title": "Fútbol – picks experimentales", "lab_fb_note": "Las mismas previsiones de la web, con umbrales de prueba: confianza alta con probabilidad de al menos 70%, media de al menos 76%. Un pick por partido en el mercado más probable, registrado antes del inicio. Usa el mismo selector de día.", "lab_fb_none": "No hay picks experimentales de fútbol para este día.", "lab_conf": "Confianza", "lab_score": "Resultado", "lab_fb_rep": "Fútbol – picks experimentales"},
+    "pt": {"lab_status3": "Teste em paralelo", "lab_fb_title": "Futebol – palpites experimentais", "lab_fb_note": "As mesmas previsões do site, com limiares de teste: confiança alta com probabilidade de pelo menos 70%, média de pelo menos 76%. Um palpite por jogo no mercado mais provável, registado antes do apito inicial. Usa o mesmo seletor de dia.", "lab_fb_none": "Não há palpites experimentais de futebol para este dia.", "lab_conf": "Confiança", "lab_score": "Resultado", "lab_fb_rep": "Futebol – palpites experimentais"}
+  };
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);

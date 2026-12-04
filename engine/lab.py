@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import requests
 from lab_model import load_archive, build, fit_lr, sigmoid, norm, surf_code, State
+from lab_fb import fb_update, fb_stats
 
 WORKER = os.environ.get("WORKER_URL", "https://prebetpro.com/api").rstrip("/")
 TOKEN = os.environ.get("ADMIN_TOKEN", "")
@@ -184,6 +185,7 @@ def main():
         if ps >= PICK_MIN_P and PICK_MIN_EDGE <= ps - qs <= PICK_MAX_EDGE and odds >= PICK_MIN_ODDS and min(st.n[a], st.n[b]) >= PICK_MIN_N and mg <= 0.08:
             pr["pick"] = {"side": side, "p": round(ps, 4), "q": round(qs, 4), "odds": odds, "at": NOW.isoformat()}
         doc["preds"][key] = pr
+    fb_update(docs, NOW, lambda d: worker_get(f"/day?date={d}"), (-3, -2, -1, 0, 1))   # calcio: stesse previsioni del sito, nessuna chiamata extra
     # esiti
     for d, doc in docs.items():
         for key, pr in doc["preds"].items():
@@ -195,10 +197,11 @@ def main():
             elif (NOW - dt.datetime.fromisoformat(pr["st"])).total_seconds() > 72 * 3600:
                 pr["res"] = "nv"   # esito non verificabile con fonti gratuite
     # report (ultimi 60 giorni)
-    allp = []
+    allp = []; fbrecs = []
     for i in range(60):
         d = (today - dt.timedelta(days=i)).isoformat()
         doc = docs.get(d) or (worker_get(f"/lab?date={d}") if (today - dt.timedelta(days=i)) >= LAB_START else None) or {}
+        fbrecs.extend((doc.get("fb") or {}).values())
         for pr in (doc.get("preds") or {}).values():
             if pr.get("res") in (0, 1):
                 allp.append(pr)
@@ -215,9 +218,9 @@ def main():
         return out
     report = {"upd": NOW.isoformat(), "since": LAB_START.isoformat(), "all": stats(allp), "picks": stats([x for x in allp if x.get("pick")], True),
               "params": {"weights": [round(float(v), 4) for v in w], "cols": ["elo", "elo_surface", "rank", "h2h"], "min_p": PICK_MIN_P, "min_edge": PICK_MIN_EDGE, "max_edge": PICK_MAX_EDGE, "min_odds": PICK_MIN_ODDS, "min_matches": PICK_MIN_N},
-              "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
+              "fb": fb_stats(fbrecs), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
     for d, doc in sorted(docs.items()):
-        if doc["preds"]:
+        if doc["preds"] or doc.get("fb"):
             doc["upd"] = NOW.isoformat(); worker_post("/admin/lab", {"key": f"lab:{d}", "doc": doc})
     worker_post("/admin/lab", {"key": "lab:report", "doc": report})
     print("fatto in", round(time.time() - t0), "s; pick oggi:", sum(1 for x in docs.get(today.isoformat(), {"preds": {}})["preds"].values() if x.get("pick")))

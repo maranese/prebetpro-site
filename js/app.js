@@ -451,6 +451,7 @@
 
   /* ---------- Sperimentazione: modello tennis indipendente (solo studio) ---------- */
   var LAB = { day: romeDate(0) };
+  var FB_LBL = { home_win: "1", draw: "X", away_win: "2", "12": "12", "1x": "1X", "x2": "X2", over_15: "O 1.5", under_15: "U 1.5", over_25: "O 2.5", under_25: "U 2.5", btts: "GG", no_btts: "NG" };
   function loadLab() {
     daySeg($("lab-day"), [-1, 0, 1], LAB.day, function (d) { LAB.day = d; loadLab(); });
     var box = $("lab-picks"), rb = $("lab-report"), day = LAB.day; loading(box);
@@ -464,13 +465,22 @@
           '<div class="lab-who"><b>' + esc(who) + '</b> <span class="muted">vs ' + esc(opp) + "</span></div>" +
           '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(pk.p * 100) + "%</b></span><span>" + T("lab_market") + " <b>" + Math.round(pk.q * 100) + "%</b></span><span>" + T("lab_odds") + " <b>" + Number(pk.odds).toFixed(2) + "</b></span></div></div>";
       }).join("") + "</div>" : empty(T("lab_none"));
+      var FB = Object.keys(doc.fb || {}).map(function (k) { return doc.fb[k]; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); });
+      $("lab-fb").innerHTML = FB.length ? '<div class="lab-grid">' + FB.map(function (x) {
+        var won = x.res === 0 || x.res === 1 ? x.res === 1 : null;
+        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
+        return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc(FB_LBL[x.m] || x.m) + "</span><span class=\"muted small\">" + fmtTime(x.st) + " · " + esc(x.lg) + "</span>" + badge + "</div>" +
+          '<div class="lab-who"><b>' + esc(x.a) + '</b> <span class="muted">vs ' + esc(x.b) + "</span></div>" +
+          '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(x.p * 100) + "%</b></span><span>" + T("lab_conf") + " <b>" + esc(T("cf_" + (x.conf || "low")[0])) + "</b></span>" + (x.score ? "<span>" + T("lab_score") + " <b>" + esc(x.score) + "</b></span>" : "") + "</div></div>";
+      }).join("") + "</div>" : empty(T("lab_fb_none"));
     }).catch(function (e) { fail(box, e); });
     get("/lab/report", 120000).then(function (r) {
-      var a = r.all || {}, p = r.picks || {}, pc = function (v) { return v == null ? "—" : Math.round(v * 100) + "%"; };
-      if (!a.n && !p.n) { rb.innerHTML = empty(T("lab_rep_wait")); return; }
+      var a = r.all || {}, p = r.picks || {}, pc = function (v) { return v == null ? "—" : Math.round(v * 100) + "%"; }, f = r.fb || {};
+      var fbh = f.n ? '<h3 class="sub-title">' + T("lab_fb_rep") + '</h3><div class="kpis">' + kpi(f.n, T("lab_k_n")) + kpi(pc(f.hit), T("lab_k_hit"), "win") + kpi(pc(f.avg_p), T("lab_k_avgp")) + kpi(f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")) + "</div>" : "";
+      if (!a.n && !p.n && !f.n) { rb.innerHTML = empty(T("lab_rep_wait")); return; }
       rb.innerHTML = '<h3 class="sub-title">' + T("lab_rep_picks") + "</h3><div class=\"kpis\">" + kpi(p.n || 0, T("lab_k_n")) + kpi(pc(p.hit), T("lab_k_hit"), "win") + kpi(pc(p.avg_p), T("lab_k_avgp")) + kpi(p.roi == null ? "—" : (p.roi >= 0 ? "+" : "") + Math.round(p.roi * 100) + "%", T("lab_k_roi")) + "</div>" +
         '<h3 class="sub-title">' + T("lab_rep_all") + "</h3><div class=\"kpis\">" + kpi(a.n || 0, T("lab_k_all")) + kpi(pc(a.hit), T("lab_k_model")) + kpi(pc(a.market_hit), T("lab_k_mkt")) + kpi(a.brier == null ? "—" : a.brier.toFixed(3), T("lab_k_brier")) + "</div>" +
-        '<p class="small muted">' + T("lab_rep_note", { d: fmtDay(r.since || "") }) + "</p>";
+        fbh + '<p class="small muted">' + T("lab_rep_note", { d: fmtDay(r.since || "") }) + "</p>";
     }).catch(function () { rb.innerHTML = empty(T("lab_rep_wait")); });
   }
 
