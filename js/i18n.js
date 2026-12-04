@@ -696,3 +696,12 @@ window.PBP_I18N = {
   };
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
+(function (I) {
+  var add = {
+    "it": {"lab_fb_rec": "Di queste, {n} sono ricostruite a posteriori (dal 20/11 al 04/12) con le previsioni pubblicate dal sito: dati meno rigorosi di quelli registrati prima del fischio."},
+    "en": {"lab_fb_rec": "Of these, {n} were rebuilt afterwards (20/11 to 04/12) from the predictions published on the site: less rigorous than data recorded before kick-off."},
+    "es": {"lab_fb_rec": "De estos, {n} se reconstruyeron después (del 20/11 al 04/12) con las previsiones publicadas en la web: datos menos rigurosos que los registrados antes del inicio."},
+    "pt": {"lab_fb_rec": "Destes, {n} foram reconstruídos depois (de 20/11 a 04/12) com as previsões publicadas no site: dados menos rigorosos do que os registados antes do apito inicial."}
+  };
+  for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
+})(window.PBP_I18N);

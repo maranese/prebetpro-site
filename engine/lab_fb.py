@@ -221,6 +221,7 @@ def fb_stats(recs):
     G = [r for r in recs if r.get("res") in (0, 1)]
     P_ = [r for r in G if r.get("pick", True)]
     out = {"n_obs": len(G), "all": bands([dict(p=r["p"], hit=bool(r["res"]), mkt=None) for r in G])}
+    out["n_rec"] = sum(1 for r in G if r.get("rec"))   # ricostruiti dopo la partita (storico 20/11–04/12)
     if not P_:
         out["n"] = 0; return out
     H = [r["res"] for r in P_]; P = [r["p"] for r in P_]
