@@ -689,10 +689,10 @@ window.PBP_I18N = {
 })(window.PBP_I18N);
 (function (I) {
   var add = {
-    "it": {"lab_null_post": "Nulla · rinviata", "lab_null_susp": "Nulla · sospesa", "lab_null_canc": "Nulla · annullata", "lab_null_wo": "Nulla · forfait", "lab_null_ret": "Nulla · ritiro"},
-    "en": {"lab_null_post": "Void · postponed", "lab_null_susp": "Void · suspended", "lab_null_canc": "Void · cancelled", "lab_null_wo": "Void · walkover", "lab_null_ret": "Void · retirement"},
-    "es": {"lab_null_post": "Nula · aplazado", "lab_null_susp": "Nula · suspendido", "lab_null_canc": "Nula · cancelado", "lab_null_wo": "Nula · walkover", "lab_null_ret": "Nula · retirada"},
-    "pt": {"lab_null_post": "Nula · adiado", "lab_null_susp": "Nula · suspenso", "lab_null_canc": "Nula · cancelado", "lab_null_wo": "Nula · W.O.", "lab_null_ret": "Nula · desistência"}
+    "it": {"lab_null_post": "Rinviata", "lab_null_susp": "Sospesa", "lab_null_canc": "Annullata", "lab_null_wo": "Forfait", "lab_null_ret": "Ritiro"},
+    "en": {"lab_null_post": "Postponed", "lab_null_susp": "Suspended", "lab_null_canc": "Cancelled", "lab_null_wo": "Walkover", "lab_null_ret": "Retirement"},
+    "es": {"lab_null_post": "Aplazado", "lab_null_susp": "Suspendido", "lab_null_canc": "Cancelado", "lab_null_wo": "Walkover", "lab_null_ret": "Retirada"},
+    "pt": {"lab_null_post": "Adiado", "lab_null_susp": "Suspenso", "lab_null_canc": "Cancelado", "lab_null_wo": "W.O.", "lab_null_ret": "Desistência"}
   };
   for (var l in add) for (var k in add[l]) I[l][k] = add[l][k];
 })(window.PBP_I18N);
