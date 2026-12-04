@@ -19,7 +19,7 @@ import requests
 TZ = ZoneInfo("Europe/Rome")
 FB_MIN = {"high": 70, "medium": 76}          # soglie in percentuale, per confidenza
 FB_FINISHED = ("FT", "AET", "PEN")
-FB_VOID = ("PST", "CANC", "ABD", "AWD", "WO")  # rinviata, annullata, sospesa, assegnata: esito non verificabile
+FB_VOID = ("PST", "CANC", "ABD", "SUSP", "INT", "AWD", "WO")  # rinviata, annullata, sospesa, assegnata: esito non verificabile
 
 
 def fb_markets(p):
@@ -189,7 +189,7 @@ def fb_update(docs, now, get_day, offsets):
                     rec["out"] = "h" if H > A else ("d" if H == A else "a")
                     rec["score"] = f"{H}-{A}"; n_done += 1
                 elif short in FB_VOID:
-                    rec["res"] = "nv"; n_done += 1
+                    rec["res"] = "null"; rec["null"] = {"PST": "post", "CANC": "canc", "ABD": "susp", "SUSP": "susp", "INT": "susp", "AWD": "wo", "WO": "wo"}.get(short, "canc"); n_done += 1
     print("calcio lab: nuovi pick", n_new, "esiti", n_done)
 
 

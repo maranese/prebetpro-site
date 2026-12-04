@@ -22,7 +22,8 @@ UA = {"User-Agent": "Mozilla/5.0 (PreBetPro lab)", "Accept": "application/json"}
 TZ = ZoneInfo("Europe/Rome"); NOW = dt.datetime.now(dt.timezone.utc)
 COLS = [0, 1, 2, 4]                       # Elo, Elo superficie, classifica, scontri diretti (scelti col backtest 2025-26)
 PICK_MIN_P, PICK_MIN_EDGE, PICK_MAX_EDGE, PICK_MIN_ODDS, PICK_MIN_N = 0.60, 0.03, 0.15, 1.50, 20   # scarto oltre 15 punti dal mercato = probabile errore del modello (dati vecchi)
-LAB_START = dt.date(2026, 11, 20)          # primi risultati raccolti dal Worker
+LAB_START = dt.date(2026, 11, 20)
+NULL_ES = {"retired": "ret", "cancelled": "canc", "walk over": "wo", "interrupted": "susp", "suspended": "susp", "postponed": "post", "abandoned": "susp"}   # partite nulle: escluse dalle metriche          # primi risultati raccolti dal Worker
 
 
 def get(url, tries=3, js=True):
@@ -61,13 +62,21 @@ def worker_get(path):
 def worker_post(path, body):
     if os.environ.get("LAB_DRY") == "1":
         print("DRY POST", path, len(json.dumps(body))); open("/tmp/claude-0/lab_" + body["key"].replace(":", "_") + ".json", "w").write(json.dumps(body["doc"])); return True
-    r = requests.post(WORKER + path, json=body, headers={"x-admin-token": TOKEN}, timeout=60)
-    print("POST", path, r.status_code, r.text[:160]); return r.status_code == 200
+    for i in range(3):
+        try:
+            r = requests.post(WORKER + path, json=body, headers={"x-admin-token": TOKEN}, timeout=60)
+            print("POST", path, body.get("key"), r.status_code, r.text[:120])
+            if r.status_code == 200:
+                return True
+        except Exception as e:
+            print("POST errore", path, e)
+        time.sleep(3 * (i + 1))
+    return False
 
 
 def collected_results():
     """Risultati con vincitore raccolti dal Worker dal LAB_START a ieri/oggi (nessuna chiamata a pagamento)."""
-    out, ranks, surf = [], {}, {}
+    out, ranks, surf, nulls = [], {}, {}, {}
     d = LAB_START; end = NOW.astimezone(TZ).date() + dt.timedelta(days=1)
     while d <= end:
         r = worker_get(f"/tennis/matches?date={d.isoformat()}") or {}
@@ -80,12 +89,17 @@ def collected_results():
             for p in x["p"]:
                 if p.get("rk"): ranks[norm(p.get("n"))] = int(p["rk"])
             surf[(a, b)] = surf[(b, a)] = surf_code(x.get("sf"))
+            nc = NULL_ES.get(str(x.get("es") or "").strip().lower())
+            if nc:
+                nulls[(a, b)] = nulls[(b, a)] = nc
+                if nc != "ret" or x.get("w") not in (1, 2):
+                    continue                      # ritiro: aggiorna il modello (sotto), ma l'esito resta nullo
             if x.get("fin") and x.get("w") in (1, 2):
                 w, l = (a, b) if x["w"] == 1 else (b, a)
-                out.append(dict(d=d, w=w, l=l, s=surf_code(x.get("sf")), ret=False, ts=x.get("ts") or ""))
+                out.append(dict(d=d, w=w, l=l, s=surf_code(x.get("sf")), ret=nc == "ret", ts=x.get("ts") or ""))
         d += dt.timedelta(days=1)
     out.sort(key=lambda r: r["ts"])
-    return out, ranks, surf
+    return out, ranks, surf, nulls
 
 
 def espn_backfill():
@@ -166,12 +180,13 @@ def main():
     rows = load_archive(DATA); print("archivio", len(rows), rows[-1]["d"] if rows else None)
     st, X, y, meta = build(rows, collect_from=dt.date(2022, 1, 1))
     w = fit_lr(X[:, COLS], y); print("pesi", np.round(w, 3))
-    rec, ranks, surf = collected_results()
+    rec, ranks, surf, nulls = collected_results()
     bf = espn_backfill(); rec = bf + rec; print('storico ESPN', len(bf), 'risultati Worker', len(rec) - len(bf))
     res_map = {}
     for r in rec:   # aggiorna il modello con i risultati raccolti (ordine temporale)
-        st.update(r["w"], r["l"], r["s"], r["d"], ranks.get(r["w"]), ranks.get(r["l"]))
-        res_map[(r["w"], r["l"])] = 1
+        st.update(r["w"], r["l"], r["s"], r["d"], ranks.get(r["w"]), ranks.get(r["l"]), r.get("ret", False))
+        if not r.get("ret"):
+            res_map[(r["w"], r["l"])] = 1
     for k, v in ranks.items(): st.rank[k] = v      # classifica attuale (dal Worker) per colmare il buco dell'archivio
     known = set(st.n.keys())
     mk, allm = pinnacle(); print("partite Pinnacle", len(mk), "risultati raccolti", len(rec))
@@ -190,21 +205,26 @@ def main():
         ia, ib = 1 / m["oa"], 1 / m["ob"]; mg = ia + ib - 1; qa = ia / (ia + ib)
         d = m["st"].astimezone(TZ).date().isoformat(); doc = docs.setdefault(d, {"date": d, "preds": {}})
         key = str(m["id"]); old = doc["preds"].get(key)
-        if old and (old.get("pick") or dt.datetime.fromisoformat(old["st"]) <= NOW):
-            continue                                   # pick già registrato o partita iniziata: congelato
+        if old:
+            continue                                   # snapshot congelato al primo inserimento (pick o no)
         pr = {"st": m["st"].isoformat(), "lg": m["lg"], "tour": tour_of(m["lg"]), "a": m["a"], "b": m["b"], "na": a, "nb": b,
               "s": s, "p": round(p, 4), "q": round(qa, 4), "oa": m["oa"], "ob": m["ob"], "mg": round(mg, 3),
               "n": [st.n[a], st.n[b]], "at": NOW.isoformat()}
         side = "a" if p >= .5 else "b"; ps = p if side == "a" else 1 - p; qs = qa if side == "a" else 1 - qa
         odds = m["oa"] if side == "a" else m["ob"]
-        if ps >= PICK_MIN_P and PICK_MIN_EDGE <= ps - qs <= PICK_MAX_EDGE and odds >= PICK_MIN_ODDS and min(st.n[a], st.n[b]) >= PICK_MIN_N and mg <= 0.08:
+        if ps >= PICK_MIN_P and PICK_MIN_EDGE <= ps - qs <= PICK_MAX_EDGE and odds >= PICK_MIN_ODDS and min(st.n[a], st.n[b]) >= PICK_MIN_N and mg <= 0.08 and pr["tour"] != "itf":
             pr["pick"] = {"side": side, "p": round(ps, 4), "q": round(qs, 4), "odds": odds, "at": NOW.isoformat()}
         doc["preds"][key] = pr
     fb_update(docs, NOW, lambda d: worker_get(f"/day?date={d}"), (-3, -2, -1, 0, 1))   # calcio: stesse previsioni del sito, nessuna chiamata extra
     # esiti
     for d, doc in docs.items():
         for key, pr in doc["preds"].items():
-            if pr.get("res") is not None or dt.datetime.fromisoformat(pr["st"]) > NOW:
+            if dt.datetime.fromisoformat(pr["st"]) > NOW:
+                continue
+            nk = nulls.get((pr["na"], pr["nb"]))
+            if nk and pr.get("res") != "null":
+                pr["res"] = "null"; pr["null"] = nk; continue
+            if pr.get("res") is not None:
                 continue
             g = grade(pr, res_map, allm)
             if g is not None:
@@ -234,10 +254,16 @@ def main():
     report = {"upd": NOW.isoformat(), "since": LAB_START.isoformat(), "all": stats(allp), "picks": stats([x for x in allp if x.get("pick")], True),
               "params": {"weights": [round(float(v), 4) for v in w], "cols": ["elo", "elo_surface", "rank", "h2h"], "min_p": PICK_MIN_P, "min_edge": PICK_MIN_EDGE, "max_edge": PICK_MAX_EDGE, "min_odds": PICK_MIN_ODDS, "min_matches": PICK_MIN_N},
               "fb": fb_stats(fbrecs), "tn_bands": bands([dict(p=max(x["p"], 1 - x["p"]), hit=((x["p"] >= .5) == (x["res"] == 1)), mkt=((x["q"] >= .5) == (x["res"] == 1))) for x in allp]), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
+    failed = []
     for d, doc in sorted(docs.items()):
         if doc["preds"] or doc.get("fb"):
-            doc["upd"] = NOW.isoformat(); worker_post("/admin/lab", {"key": f"lab:{d}", "doc": doc})
-    worker_post("/admin/lab", {"key": "lab:report", "doc": report})
+            doc["upd"] = NOW.isoformat()
+            if not worker_post("/admin/lab", {"key": f"lab:{d}", "doc": doc}):
+                failed.append(d)
+    if failed:   # report non aggiornato se un giorno non è stato scritto: niente dati incoerenti
+        sys.exit("scrittura fallita per " + ", ".join(failed) + ": report non aggiornato")
+    if not worker_post("/admin/lab", {"key": "lab:report", "doc": report}):
+        sys.exit("scrittura del report fallita")
     print("fatto in", round(time.time() - t0), "s; pick oggi:", sum(1 for x in docs.get(today.isoformat(), {"preds": {}})["preds"].values() if x.get("pick")))
 
 

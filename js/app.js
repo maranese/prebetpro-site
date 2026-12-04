@@ -469,7 +469,7 @@
       var L = Object.keys(doc.preds || {}).map(function (k) { return doc.preds[k]; }).filter(function (x) { return x.pick; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); });
       box.innerHTML = L.length ? '<div class="lab-grid">' + L.map(function (x) {
         var pk = x.pick, who = pk.side === "a" ? x.a : x.b, opp = pk.side === "a" ? x.b : x.a, won = x.res === 0 || x.res === 1 ? ((pk.side === "a") === (x.res === 1)) : null;
-        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
+        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "null" ? '<span class="lab-res">' + T("lab_null_" + (x.null || "canc")) + "</span>": x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
         return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc((x.tour || "").toUpperCase()) + "</span><span class=\"muted small\">" + fmtTime(x.st) + " · " + esc(x.lg) + "</span>" + badge + "</div>" +
           '<div class="lab-who"><b>' + esc(who) + '</b> <span class="muted">vs ' + esc(opp) + "</span></div>" +
           '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(pk.p * 100) + "%</b></span><span>" + T("lab_market") + " <b>" + Math.round(pk.q * 100) + "%</b></span><span>" + T("lab_odds") + " <b>" + Number(pk.odds).toFixed(2) + "</b></span></div></div>";
@@ -477,7 +477,7 @@
       var FB = Object.keys(doc.fb || {}).map(function (k) { return doc.fb[k]; }).filter(function (x) { return x.pick !== false; }).sort(function (a, b) { return String(a.st).localeCompare(String(b.st)); });
       fbBox.innerHTML = FB.length ? '<div class="lab-grid">' + FB.map(function (x) {
         var won = x.res === 0 || x.res === 1 ? x.res === 1 : null;
-        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
+        var badge = won === true ? '<span class="lab-res win">' + T("r_won") + "</span>" : won === false ? '<span class="lab-res loss">' + T("r_lost") + "</span>" : x.res === "null" ? '<span class="lab-res">' + T("lab_null_" + (x.null || "canc")) + "</span>": x.res === "nv" ? '<span class="lab-res">' + T("lab_nv") + "</span>" : '<span class="lab-res">' + T("k_pending") + "</span>";
         return '<div class="lab-pick"><div class="lab-top"><span class="tour-tag">' + esc(FB_LBL[x.m] || x.m) + "</span><span class=\"muted small\">" + fmtTime(x.st) + " · " + esc(x.lg) + "</span>" + badge + "</div>" +
           '<div class="lab-who"><b>' + esc(x.a) + '</b> <span class="muted">vs ' + esc(x.b) + "</span></div>" +
           '<div class="lab-nums"><span>' + T("lab_model") + " <b>" + Math.round(x.p * 100) + "%</b></span><span>" + T("lab_conf") + " <b>" + esc(T("cf_" + (x.conf || "low")[0])) + "</b></span>" + (x.score ? "<span>" + T("lab_score") + " <b>" + esc(x.score) + "</b></span>" : "") + "</div></div>";
