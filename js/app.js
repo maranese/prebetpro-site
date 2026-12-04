@@ -497,6 +497,7 @@
       else {
         fbRep.innerHTML = '<h3 class="sub-title">' + T("lab_rep_picks") + '</h3><div class="kpis">' + kpi(f.n || 0, T("lab_k_n")) + kpi(labPct(f.hit), T("lab_k_hit"), "win") + kpi(labPct(f.avg_p), T("lab_k_avgp")) + kpi(f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")) + "</div>" +
           '<h3 class="sub-title">' + T("lab_band_t") + "</h3>" + labBandTable(f.all, false) +
+          (f.mkt ? '<h3 class="sub-title">' + T("lab_mk_t") + '</h3><div class="kpis">' + kpi(f.mkt.n, T("lab_k_all")) + kpi(labPct(f.mkt.model_hit), T("lab_k_model")) + kpi(labPct(f.mkt.market_hit), T("lab_k_mkt")) + kpi(f.mkt.brier_model.toFixed(3), T("lab_mk_bm")) + kpi(f.mkt.brier_market.toFixed(3), T("lab_mk_bk")) + "</div>" : "") +
           '<p class="small muted">' + T("lab_fb_rep_note", { n: f.n_obs || 0 }) + "</p>";
       }
     }).catch(function () { rb.innerHTML = empty(T("lab_rep_wait")); fbRep.innerHTML = empty(T("lab_rep_wait")); });

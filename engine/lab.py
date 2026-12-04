@@ -21,7 +21,7 @@ PIN = "https://guest.api.arcadia.pinnacle.com/0.1"
 UA = {"User-Agent": "Mozilla/5.0 (PreBetPro lab)", "Accept": "application/json"}
 TZ = ZoneInfo("Europe/Rome"); NOW = dt.datetime.now(dt.timezone.utc)
 COLS = [0, 1, 2, 4]                       # Elo, Elo superficie, classifica, scontri diretti (scelti col backtest 2025-26)
-PICK_MIN_P, PICK_MIN_EDGE, PICK_MAX_EDGE, PICK_MIN_ODDS, PICK_MIN_N = 0.55, 0.03, 0.15, 1.50, 20   # scarto oltre 15 punti dal mercato = probabile errore del modello (dati vecchi)
+PICK_MIN_P, PICK_MIN_EDGE, PICK_MAX_EDGE, PICK_MIN_ODDS, PICK_MIN_N = 0.60, 0.03, 0.15, 1.50, 20   # scarto oltre 15 punti dal mercato = probabile errore del modello (dati vecchi)
 LAB_START = dt.date(2026, 11, 20)          # primi risultati raccolti dal Worker
 
 
@@ -86,6 +86,20 @@ def collected_results():
         d += dt.timedelta(days=1)
     out.sort(key=lambda r: r["ts"])
     return out, ranks, surf
+
+
+def espn_backfill():
+    """Risultati ATP/WTA 03/06–19/11 da ESPN (file engine/data), per colmare il buco dell'archivio. Superficie dedotta dal torneo."""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "espn_backfill_2026.json")
+    if not os.path.exists(p):
+        return []
+    out = []
+    for m in json.load(open(p, encoding="utf-8")):
+        a, b = norm(m["w"]), norm(m["l"])
+        if not a or not b:
+            continue
+        out.append(dict(d=dt.date.fromisoformat(m["ts"][:10]), w=a, l=b, s=m.get("s", "H"), ret=False, ts=m["ts"]))
+    return out
 
 
 def pinnacle():
@@ -153,6 +167,7 @@ def main():
     st, X, y, meta = build(rows, collect_from=dt.date(2022, 1, 1))
     w = fit_lr(X[:, COLS], y); print("pesi", np.round(w, 3))
     rec, ranks, surf = collected_results()
+    bf = espn_backfill(); rec = bf + rec; print('storico ESPN', len(bf), 'risultati Worker', len(rec) - len(bf))
     res_map = {}
     for r in rec:   # aggiorna il modello con i risultati raccolti (ordine temporale)
         st.update(r["w"], r["l"], r["s"], r["d"], ranks.get(r["w"]), ranks.get(r["l"]))

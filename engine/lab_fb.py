@@ -12,7 +12,9 @@ Il pick viene registrato UNA volta, prima del fischio d'inizio, e non viene più
 L'esito si valuta sul risultato dei 90 minuti (score.fulltime).
 """
 import datetime as dt
+import re, unicodedata
 from zoneinfo import ZoneInfo
+import requests
 
 TZ = ZoneInfo("Europe/Rome")
 FB_MIN = {"high": 70, "medium": 76}          # soglie in percentuale, per confidenza
@@ -40,6 +42,81 @@ def fb_grade(m, H, A):
         "over_25": H + A >= 3, "under_25": H + A < 3,
         "btts": H > 0 and A > 0, "no_btts": not (H > 0 and A > 0),
     }[m]
+
+
+ESPN_SOCCER = ["eng.1", "eng.2", "eng.3", "eng.4", "ita.1", "ita.2", "esp.1", "esp.2", "ger.1", "ger.2", "fra.1", "fra.2", "por.1",
+               "ned.1", "bel.1", "tur.1", "sco.1", "gre.1", "uefa.champions", "uefa.europa", "uefa.europa.conf",
+               "eng.fa", "eng.league_cup", "esp.copa_del_rey", "ita.coppa_italia"]
+ESPN_STOP = {"fc", "cf", "afc", "sc", "ac", "as", "ss", "us", "club", "de", "calcio", "1909", "1907", "fk", "sk"}
+_ESPN_IDX = {}
+
+
+def _toks(s):
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return {t for t in re.sub(r"[^a-z0-9 ]", " ", s).split() if t not in ESPN_STOP and len(t) > 1}
+
+
+def _same_team(A, B):
+    """Squadre uguali se condividono un token o un prefisso lungo (es. Hamburger / Hamburg)."""
+    for x in A:
+        for y in B:
+            if x == y or (min(len(x), len(y)) >= 5 and (x.startswith(y) or y.startswith(x))):
+                return True
+    return False
+
+
+def _espn_index(d):
+    """Partite ESPN del giorno (un giro per campionato), in cache per giorno."""
+    key = d.isoformat()
+    if key in _ESPN_IDX:
+        return _ESPN_IDX[key]
+    out = []
+    for slug in ESPN_SOCCER:
+        try:
+            r = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?dates={d.strftime('%Y%m%d')}", timeout=30)
+            if r.status_code != 200:
+                continue
+            for ev in r.json().get("events", []):
+                cp = (ev.get("competitions") or [{}])[0].get("competitors", [])
+                h = [x for x in cp if x.get("homeAway") == "home"]; a = [x for x in cp if x.get("homeAway") == "away"]
+                if h and a:
+                    out.append((slug, ev["id"], _toks((h[0].get("team") or {}).get("displayName")), _toks((a[0].get("team") or {}).get("displayName"))))
+        except Exception:
+            continue
+    _ESPN_IDX[key] = out
+    return out
+
+
+def _ml(x):
+    """Quota americana -> probabilità implicita (con margine)."""
+    if x is None:
+        return None
+    return 100 / (x + 100) if x > 0 else -x / (-x + 100)
+
+
+def espn_market(fx):
+    """Probabilità 1X2 di mercato (DraftKings via ESPN), senza margine: [casa, pareggio, trasferta] oppure None."""
+    try:
+        d = dt.datetime.fromisoformat(fx["fixture"]["date"]).astimezone(TZ).date()
+        H = _toks(fx["teams"]["home"]["name"]); A = _toks(fx["teams"]["away"]["name"])
+        if not H or not A:
+            return None
+        hit = None
+        for slug, eid, eh, ea in _espn_index(d):
+            if _same_team(eh, H) and _same_team(ea, A):
+                hit = (slug, eid); break
+        if not hit:
+            return None
+        s = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{hit[0]}/summary?event={hit[1]}", timeout=30).json()
+        pc = (s.get("pickcenter") or [{}])[0]
+        h = _ml(((pc.get("homeTeamOdds") or {}).get("moneyLine"))); a = _ml(((pc.get("awayTeamOdds") or {}).get("moneyLine")))
+        dr = _ml(((pc.get("drawOdds") or {}).get("moneyLine")))
+        if None in (h, a, dr):
+            return None
+        t = h + a + dr
+        return [round(h / t, 4), round(dr / t, 4), round(a / t, 4)]
+    except Exception:
+        return None
 
 
 def fb_best(fx):
@@ -93,6 +170,12 @@ def fb_update(docs, now, get_day, offsets):
                        "a": fx["teams"]["home"]["name"], "b": fx["teams"]["away"]["name"],
                        "conf": fx.get("confidence"), "m": obs[0], "p": round(obs[1] / 100, 4),
                        "pick": bool(pk), "res": None, "at": now.isoformat()}
+                p1 = fx.get("predictions") or {}
+                if all(isinstance(p1.get(k), (int, float)) for k in ("home_win", "draw", "away_win")):
+                    rec["x12"] = [round(p1["home_win"] / 100, 4), round(p1["draw"] / 100, 4), round(p1["away_win"] / 100, 4)]
+                    mk = espn_market(fx)
+                    if mk:
+                        rec["mk"] = mk
                 fbm[fid] = rec; n_new += 1
             if rec["res"] is None:
                 if short in FB_FINISHED:
@@ -103,6 +186,7 @@ def fb_update(docs, now, get_day, offsets):
                     if H is None or A is None:
                         continue
                     rec["res"] = 1 if fb_grade(rec["m"], H, A) else 0
+                    rec["out"] = "h" if H > A else ("d" if H == A else "a")
                     rec["score"] = f"{H}-{A}"; n_done += 1
                 elif short in FB_VOID:
                     rec["res"] = "nv"; n_done += 1
@@ -145,4 +229,14 @@ def fb_stats(recs):
         bym.setdefault(r["m"], [0, 0]); bym[r["m"]][0] += 1; bym[r["m"]][1] += r["res"]
     out.update({"n": len(P_), "hit": round(sum(H) / len(H), 4), "avg_p": round(sum(P) / len(P), 4),
                 "brier": round(sum((p - h) ** 2 for p, h in zip(P, H)) / len(P), 4), "by_market": bym})
+    M = [r for r in G if r.get("mk") and r.get("x12") and r.get("out")]
+    if M:
+        k = {"h": 0, "d": 1, "a": 2}
+        am = lambda v: max(range(3), key=lambda i: v[i])
+        bri = lambda v, o: sum((v[i] - (1 if i == k[o] else 0)) ** 2 for i in range(3))
+        out["mkt"] = {"n": len(M),
+                      "model_hit": round(sum(am(r["x12"]) == k[r["out"]] for r in M) / len(M), 4),
+                      "market_hit": round(sum(am(r["mk"]) == k[r["out"]] for r in M) / len(M), 4),
+                      "brier_model": round(sum(bri(r["x12"], r["out"]) for r in M) / len(M), 4),
+                      "brier_market": round(sum(bri(r["mk"], r["out"]) for r in M) / len(M), 4)}
     return out
