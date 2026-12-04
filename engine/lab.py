@@ -76,7 +76,7 @@ def worker_post(path, body):
 
 def collected_results():
     """Risultati con vincitore raccolti dal Worker dal LAB_START a ieri/oggi (nessuna chiamata a pagamento)."""
-    out, ranks, surf, nulls = [], {}, {}, {}
+    out, ranks, surf, nulls, idx, seen = [], {}, {}, {}, {}, set()
     d = LAB_START; end = NOW.astimezone(TZ).date() + dt.timedelta(days=1)
     while d <= end:
         r = worker_get(f"/tennis/matches?date={d.isoformat()}") or {}
@@ -90,8 +90,17 @@ def collected_results():
                 if p.get("rk"): ranks[norm(p.get("n"))] = int(p["rk"])
             surf[(a, b)] = surf[(b, a)] = surf_code(x.get("sf"))
             nc = NULL_ES.get(str(x.get("es") or "").strip().lower())
+            md = dt.date.fromisoformat(str(x.get("ts") or d.isoformat())[:10])
+            ent = None
             if nc:
                 nulls[(a, b)] = nulls[(b, a)] = nc
+                ent = {"d": md, "tn": x.get("tn") or "", "null": nc}
+            elif x.get("fin") and x.get("w") in (1, 2):
+                ent = {"d": md, "tn": x.get("tn") or "", "w": a if x["w"] == 1 else b}
+            mid = x.get("id")
+            if ent and (mid is None or mid not in seen):
+                seen.add(mid); idx.setdefault(frozenset((a, b)), []).append(ent)
+            if nc:
                 if nc != "ret" or x.get("w") not in (1, 2):
                     continue                      # ritiro: aggiorna il modello (sotto), ma l'esito resta nullo
             if x.get("fin") and x.get("w") in (1, 2):
@@ -99,7 +108,7 @@ def collected_results():
                 out.append(dict(d=d, w=w, l=l, s=surf_code(x.get("sf")), ret=nc == "ret", ts=x.get("ts") or ""))
         d += dt.timedelta(days=1)
     out.sort(key=lambda r: r["ts"])
-    return out, ranks, surf, nulls
+    return out, ranks, surf, idx
 
 
 def espn_backfill():
@@ -159,18 +168,23 @@ def resolve(name, known):
     return None
 
 
-def grade(pr, res_map, allm):
+def grade(pr, idx):
+    """Esito per coppia di giocatori + data (±3 giorni) + città del torneo. Più candidati = ambiguo: resta in sospeso.
+    Restituisce 1/0 (vince il giocatore A/B), ("null", motivo) oppure None."""
     a, b = pr["na"], pr["nb"]
-    if (a, b) in res_map: return res_map[(a, b)]
-    if (b, a) in res_map: return 1 - res_map[(b, a)]
-    base = pr["lg"].rsplit(" - ", 1)[0]
-    for lg, x, y in allm:   # chi compare nel turno successivo dello stesso torneo ha vinto
-        if lg == pr["lg"] or lg.rsplit(" - ", 1)[0] != base:
-            continue
-        for nm in (x, y):
-            if norm(nm) == a: return 1
-            if norm(nm) == b: return 0
-    return None
+    sd = dt.datetime.fromisoformat(pr["st"]).astimezone(TZ).date()
+    lg = norm(pr.get("lg"))
+    def tn_ok(tn):   # stessa città del torneo: "Monastir 2 (Tunisia)" = "ATP Challenger Monastir - Final"
+        t = norm(str(tn).split("(")[0]).split()
+        t = [w for w in t if w not in ("qualification", "qualifying")]
+        return not t or t[0] in lg.split()
+    C = [e for e in idx.get(frozenset((a, b)), []) if abs((e["d"] - sd).days) <= 3 and tn_ok(e["tn"])]   # ±3 giorni: partite spostate
+    if len(C) != 1:
+        return None
+    e = C[0]
+    if "null" in e:
+        return ("null", e["null"])
+    return 1 if e["w"] == a else 0
 
 
 def main():
@@ -180,7 +194,7 @@ def main():
     rows = load_archive(DATA); print("archivio", len(rows), rows[-1]["d"] if rows else None)
     st, X, y, meta = build(rows, collect_from=dt.date(2022, 1, 1))
     w = fit_lr(X[:, COLS], y); print("pesi", np.round(w, 3))
-    rec, ranks, surf, nulls = collected_results()
+    rec, ranks, surf, idx = collected_results()
     bf = espn_backfill(); rec = bf + rec; print('storico ESPN', len(bf), 'risultati Worker', len(rec) - len(bf))
     res_map = {}
     for r in rec:   # aggiorna il modello con i risultati raccolti (ordine temporale)
@@ -221,12 +235,13 @@ def main():
         for key, pr in doc["preds"].items():
             if dt.datetime.fromisoformat(pr["st"]) > NOW:
                 continue
-            nk = nulls.get((pr["na"], pr["nb"]))
-            if nk and pr.get("res") != "null":
-                pr["res"] = "null"; pr["null"] = nk; continue
+            g = grade(pr, idx)
+            if isinstance(g, tuple):
+                if pr.get("res") != "null":
+                    pr["res"] = "null"; pr["null"] = g[1]
+                continue
             if pr.get("res") is not None:
                 continue
-            g = grade(pr, res_map, allm)
             if g is not None:
                 pr["res"] = g
             elif (NOW - dt.datetime.fromisoformat(pr["st"])).total_seconds() > 72 * 3600:
