@@ -644,7 +644,7 @@
     var st = tnState(x);
     if (st === "live") return '<span class="badge live"><i class="dot"></i>LIVE</span>';
     if (st === "ft") return '<span class="badge ft">FT</span>';
-    if (st === "end") return '<span class="badge ft" title="' + esc(T("tn_last")) + '">' + T("tn_ended") + "*</span>";
+    if (st === "end") return '<span class="badge ft" title="' + esc(T("tn_last")) + '">' + T("tn_ended") + "</span>";
     if (st === "void") return '<span class="badge void" title="' + esc(T("tn_cancelled")) + '">' + T("tn_canc_s") + "</span>";
     return '<span class="badge ns">' + fmtTime(x.ts) + "</span>";
   }
@@ -683,7 +683,7 @@
     var info = kv(T("tn_start"), fmtDay(x.ts, true) + " · " + fmtTime(x.ts)) + kv(T("tn_round"), esc(x.rd || "")) +
       kv(T("tn_surface"), x.sf ? esc(T("sf_" + x.sf) !== "sf_" + x.sf ? T("sf_" + x.sf) : x.sf) + (x.in === true ? " · " + T("tn_indoor") : x.in === false ? " · " + T("tn_outdoor") : "") : "") +
       kv(T("tn_court"), esc(x.ct || "")) + kv(T("tn_format"), x.fmt === "BO5" ? T("tn_bo5") : x.fmt === "BO3" ? T("tn_bo3") : esc(x.fmt || "")) +
-      (x.q ? kv("", T("tn_qual")) : "") + (x.w ? kv(T("tn_winner"), esc(x.p[x.w - 1].n)) : "") + (tnState(x) === "end" ? '<div class="muted small">* ' + T("tn_last") + "</div>" : "");
+      (x.q ? kv("", T("tn_qual")) : "") + (x.w ? kv(T("tn_winner"), esc(x.p[x.w - 1].n)) : "") + (tnState(x) === "end" ? '<div class="muted small">' + T("tn_last") + "</div>" : "");
     var pl = x.p.map(function (p) {
       return '<div class="tpl"><b>' + esc(p.n) + "</b>" + (p.c ? ' <em class="cc">' + esc(String(p.c).toUpperCase()) + "</em>" : "") +
         '<div class="muted small">' + [p.rk ? T("tn_rank") + " #" + p.rk + (p.mv === "up" ? " ▲" : p.mv === "down" ? " ▼" : "") : "", p.h ? T("tn_hand_" + p.h) : "", p.b ? T("tn_born") + " " + p.b : ""].filter(Boolean).join(" · ") + "</div></div>";
