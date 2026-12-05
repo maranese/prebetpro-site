@@ -498,7 +498,7 @@
         return fbList(doc).filter(function (x) { return x.x && x.x[k] && x.x[k].pick; }).map(function (x) {
           var e = x.x[k], won = e.res === 0 || e.res === 1 ? e.res === 1 : null;
           return { st: x.st, lg: x.lg, tag: FB_LBL[e.m] || e.m, who: x.a, opp: x.b, badge: labBadge(e.res, won, x.null),
-            nums: [[T("lab_xprob"), Math.round(e.p * 100) + "%"], k === "B" && e.pm != null ? [T("lab_pi"), Math.round(e.pm * 100) + "%"] : [""], [T("lab_market"), e.q != null ? Math.round(e.q * 100) + "%" : null], [T("lab_odds"), e.o ? Number(e.o).toFixed(2) : null], [T("lab_score"), x.score || null], k === "D" ? [T(e.m.indexOf("co") === 0 ? "lab_dco" : "lab_dca"), e.val != null ? e.val : null] : [""]] };
+            nums: [[T("lab_xprob"), Math.round(e.p * 100) + "%"], (k === "B" || k === "F") && e.pm != null ? [T(k === "B" ? "lab_pi" : "lab_v1"), Math.round(e.pm * 100) + "%"] : [""], [T("lab_market"), e.q != null ? Math.round(e.q * 100) + "%" : null], [T("lab_odds"), e.o ? Number(e.o).toFixed(2) : null], [T("lab_score"), x.score || null], k === "D" ? [T(e.m.indexOf("co") === 0 ? "lab_dco" : "lab_dca"), e.val != null ? e.val : null] : [""]] };
         });
       },
       report: function (r) {
@@ -524,7 +524,7 @@
           return { has: !!(f.n || f.n_obs), kpis: [[f.n || 0, T("lab_k_n")], [labPct(f.hit), T("lab_k_hit"), "win"], [labPct(f.avg_p), T("lab_k_avgp")], [f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")]],
             bands: labBandTable(f.all, false), mk: mk, mkTitle: T("lab_mk_t"), note: T("lab_fb_rep_note", { n: f.n_obs || 0 }) };
         } },
-      fbExp("A"), fbExp("B"), fbExp("C"), fbExp("D")
+      fbExp("A"), fbExp("B"), fbExp("C"), fbExp("D"), fbExp("E"), fbExp("F")
     ],
     tn: [
       { id: "tn", sp: "tn", tab: "", title: "", method: "", rule: "", status: "",

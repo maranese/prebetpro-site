@@ -144,6 +144,35 @@ class Gap:
         self.n[H] = self.n.get(H, 0) + 1; self.n[A] = self.n.get(A, 0) + 1
 
 
+class AttDef:
+    """Variante V1 del modello del sito: stessa media pesata (1.5/1.0/0.7, ultime 15), ma attacco e difesa separati:
+    lambda casa = (gol fatti in casa + gol subiti in trasferta dall'avversario) / 2, e viceversa. Poisson 0-10."""
+    def __init__(self):
+        self.h = {}
+
+    def add(self, t, side, gf, ga):
+        d = self.h.setdefault(t, {"home": [], "away": []}); d[side].insert(0, (gf, ga))
+        while len(d["home"]) + len(d["away"]) > 15:
+            (d["home"] if len(d["home"]) > len(d["away"]) else d["away"]).pop()
+
+    @staticmethod
+    def _w(L, k):
+        s = w = 0.0
+        for i, g in enumerate(L):
+            wi = 1.5 if i < 5 else 1.0 if i < 10 else 0.7; s += g[k] * wi; w += wi
+        return s / w
+
+    def probs(self, H, A):
+        h, a = self.h.get(H), self.h.get(A)
+        if not h or not a or len(h["home"]) + len(h["away"]) < 8 or len(a["home"]) + len(a["away"]) < 8 or not h["home"] or not a["away"]:
+            return None
+        lh = (self._w(h["home"], 0) + self._w(a["away"], 1)) / 2; la = (self._w(a["away"], 0) + self._w(h["home"], 1)) / 2
+        ph = [math.exp(-lh) * lh ** i / math.factorial(i) for i in range(11)]; pa = [math.exp(-la) * la ** j / math.factorial(j) for j in range(11)]
+        hw = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i > j); dr = sum(ph[i] * pa[i] for i in range(11))
+        aw = sum(ph[i] * pa[j] for i in range(11) for j in range(11) if i < j); t = hw + dr + aw
+        return [hw / t, dr / t, aw / t]
+
+
 def fit_logit(X, y):
     X = np.column_stack([np.ones(len(X)), np.asarray(X)]); y = np.asarray(y)
     def nll(w):
@@ -154,7 +183,7 @@ def fit_logit(X, y):
 
 def build(rows, train_until, warm=None):
     """Scorre le partite: addestra le funzioni di probabilità sulle partite fino a train_until, poi aggiorna i rating su tutto."""
-    pi, gap = Pi(), Gap()
+    pi, gap, ad = Pi(), Gap(), AttDef()
     xs, ys, Fs, Os, Cf, Cy, Kf, Ky = [], [], [], [], [], [], [], []
     for m in rows:
         ok = warm is None or m["d"] >= warm
@@ -168,6 +197,8 @@ def build(rows, train_until, warm=None):
             if m.get("hk") is not None and m.get("ak") is not None:
                 Kf.append(fk); Ky.append(1 if m["hk"] + m["ak"] >= 5 else 0)
         pi.update(m["h"], m["a"], m["hg"], m["ag"]); gap.update(m)
+        ad.add(m["h"], "home", m["hg"], m["ag"]); ad.add(m["a"], "away", m["ag"], m["hg"])
+    build.attdef = ad
     return pi, gap, fit_ordered(xs, ys), fit_logit(Fs, Os), fit_logit(Cf, Cy), fit_logit(Kf, Ky)
 
 
@@ -237,6 +268,9 @@ def make_predictor(today, cache=None):
             out["ov"] = round(pou(gap.feats(h, a)), 4)
             fc, fk = gap.feats_cc(h, a)
             out["co"] = round(pco(fc), 4); out["ca"] = round(pca(fk), 4)
+        v1 = build.attdef.probs(h, a)
+        if v1:
+            out["v1"] = [round(x, 4) for x in v1]
         return out
 
     byp = {}

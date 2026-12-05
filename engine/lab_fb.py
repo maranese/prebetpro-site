@@ -156,7 +156,7 @@ def fb_pick(fx):
     return (m, v) if v >= need else None
 
 
-EXP_MIN = {"A": 0.55, "B": 0.75, "C": 0.65, "D_co": 0.65, "D_ca": 0.75}   # soglie delle prove (approvate il 04/12)
+EXP_MIN = {"A": 0.55, "B": 0.75, "C": 0.65, "D_co": 0.65, "D_ca": 0.75, "E": 0.70, "F": 0.65}   # soglie delle prove (approvate il 04/12)
 X_KEY = {0: ("home_win", "h"), 1: ("draw", "d"), 2: ("away_win", "a")}
 
 
@@ -182,6 +182,12 @@ def fb_experiments(fx, rec, mk, fd):
             cand.append((p >= need, p, key + ("o" if over else "u")))
         ok, p, m = max(cand)
         X["D"] = {"m": m, "p": round(p, 4), "q": None, "o": None, "pick": ok}
+    if pr and pr.get("v1"):   # prove E ed F: variante del modello del sito con attacco e difesa separati
+        v = pr["v1"]; i = max(range(3), key=lambda k: v[k])
+        X["E"] = {"m": X_KEY[i][0], "p": round(v[i], 4), "q": mx[i] if mx else None, "o": od.get(X_KEY[i][1]), "pick": v[i] >= EXP_MIN["E"]}
+        if mx:
+            b = [(v[k] + mx[k]) / 2 for k in range(3)]; j = max(range(3), key=lambda k: b[k])
+            X["F"] = {"m": X_KEY[j][0], "p": round(b[j], 4), "q": mx[j], "o": od.get(X_KEY[j][1]), "pm": round(v[j], 4), "pick": b[j] >= EXP_MIN["F"]}
     return X
 
 
@@ -222,10 +228,13 @@ def fb_update(docs, now, get_day, offsets, fd=None):
                     if xp:
                         rec["x"] = xp
                 fbm[fid] = rec; n_new += 1
-            elif not rec.get("rec") and now < kick and "x" in rec and "D" not in rec["x"]:
-                dd = fb_experiments(fx, rec, None, fd).get("D")   # solo la prova D mancante: le altre restano invariate, nessuna chiamata ESPN
-                if dd:
-                    rec["x"]["D"] = dd
+            elif not rec.get("rec") and now < kick and "x" in rec and ({"D", "E", "F"} - set(rec["x"])):
+                miss = {"D", "E", "F"} - set(rec["x"])           # solo le prove mancanti: quelle già registrate restano invariate
+                mk = espn_market(fx) if miss & {"E", "F"} else None
+                new = fb_experiments(fx, rec, mk, fd)
+                for k in miss:
+                    if k in new:
+                        rec["x"][k] = new[k]
             elif "x" not in rec and not rec.get("rec") and now < kick:
                 p1 = fx.get("predictions") or {}      # prove A/B/C/D aggiunte una sola volta, prima del fischio
                 if "x12" not in rec and all(isinstance(p1.get(k), (int, float)) for k in ("home_win", "draw", "away_win")):
