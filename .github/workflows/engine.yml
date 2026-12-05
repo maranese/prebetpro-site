@@ -29,6 +29,13 @@ jobs:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           WORKER_URL: https://prebetpro.com/api
         run: python engine/engine.py
+      - name: Formazioni calcio da ESPN (facoltativo)
+        if: always()
+        continue-on-error: true
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          WORKER_URL: https://prebetpro.com/api
+        run: python engine/lineups_espn.py
 
   keepalive:
     if: github.event.schedule == '0 4 1 * *'
