@@ -36,6 +36,15 @@ jobs:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           WORKER_URL: https://prebetpro.com/api
         run: python engine/lineups_espn.py
+      - name: Registro calcio del Lab (leggero, facoltativo)
+        if: always()
+        continue-on-error: true
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          WORKER_URL: https://prebetpro.com/api
+          LAB_FB_ONLY: "1"
+          LAB_DATA: lab_data
+        run: python engine/lab.py
 
   keepalive:
     if: github.event.schedule == '0 4 1 * *'

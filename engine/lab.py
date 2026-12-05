@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import requests
 from lab_model import load_archive, build, fit_lr, sigmoid, norm, surf_code, State
-from lab_fb import fb_update, fb_stats, bands, exp_stats
+from lab_fb import fb_update, fb_stats, bands, exp_stats, fb_best
 from lab_fd import make_predictor
 
 WORKER = os.environ.get("WORKER_URL", "https://prebetpro.com/api").rstrip("/")
@@ -188,7 +188,86 @@ def grade(pr, idx):
     return 1 if e["w"] == a else 0
 
 
+class LazyFd:
+    """Strato football-data caricato solo quando serve davvero (nuove partite da registrare): niente scaricamenti a vuoto ogni 30 minuti.
+    Gli esiti di corner e cartellini (con giorni di ritardo) restano affidati alle esecuzioni complete del Lab."""
+    def __init__(self):
+        self.p = None; self.tried = False; self.allow = False
+    def _build(self):
+        if not self.tried and self.allow:
+            self.tried = True; print("football-data: caricamento")
+            try:
+                self.p = make_predictor(NOW.astimezone(TZ).date(), os.path.join(DATA, "fd"))
+            except Exception as e:
+                print("football-data non disponibile:", e)
+        return self.p
+    def __call__(self, fx):
+        p = self._build()
+        return p(fx) if p else None
+    def res(self, fx):
+        return self.p.res(fx) if self.p and getattr(self.p, "res", None) else None
+
+
+def main_fb():
+    """Modalità leggera (ogni 30 minuti, dentro il workflow del motore): solo registro calcio.
+    Nessun dato football-data da scaricare; scrive su KV soltanto i giorni cambiati e il report solo se cambia il calcio."""
+    t0 = time.time()
+    nr = NOW.astimezone(TZ)
+    if (nr.hour in (6, 14, 22) and nr.minute >= 30) or (nr.hour in (7, 15, 23) and nr.minute < 12):
+        print("finestra dell'esecuzione completa del Lab: salto per evitare scritture sovrapposte"); return
+    today = nr.date()
+    docs, before = {}, {}
+    for off in range(-8, 2):
+        d = (today + dt.timedelta(days=off)).isoformat()
+        if (today + dt.timedelta(days=off)) < LAB_START:
+            continue
+        cur = worker_get(f"/lab?date={d}") or {}
+        docs[d] = cur if cur.get("date") == d else {"date": d, "preds": {}}
+        before[d] = json.dumps(docs[d], sort_keys=True)
+    lfd = LazyFd(); cache = {}
+    def get_day(d):
+        if d not in cache:
+            cache[d] = worker_get(f"/day?date={d}")
+        return cache[d]
+    for off in range(-8, 2):   # football-data solo se c'è almeno una partita futura non ancora registrata
+        for fx in (get_day((today + dt.timedelta(days=off)).isoformat()) or {}).get("fixtures", []):
+            try:
+                kick = dt.datetime.fromisoformat(fx["fixture"]["date"]); fid = str(fx["fixture"]["id"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if NOW < kick and fb_best(fx) and fid not in (docs.get(kick.astimezone(TZ).date().isoformat(), {}).get("fb") or {}):
+                lfd.allow = True
+    fb_update(docs, NOW, get_day, tuple(range(-8, 2)), lfd)
+    changed = [d for d, doc in sorted(docs.items()) if json.dumps(doc, sort_keys=True) != before[d] and (doc.get("preds") or doc.get("fb"))]
+    print("giorni cambiati:", changed)
+    if not changed:
+        print("nessuna modifica: nessuna scrittura"); return
+    for d in changed:
+        docs[d]["upd"] = NOW.isoformat()
+        if not worker_post("/admin/lab", {"key": f"lab:{d}", "doc": docs[d]}):
+            sys.exit("scrittura fallita per " + d)
+    rep = worker_get("/lab/report")
+    if not rep:
+        print("report non leggibile: non aggiornato"); return
+    fbrecs = []
+    for i in range(60):
+        d0 = today - dt.timedelta(days=i); d = d0.isoformat()
+        if d0 < LAB_START:
+            break
+        doc = docs.get(d) or worker_get(f"/lab?date={d}") or {}
+        fbrecs.extend((doc.get("fb") or {}).values())
+    new_fb, new_x = fb_stats(fbrecs), {k: exp_stats(fbrecs, k) for k in ("A", "B", "C", "D", "E", "F")}
+    if json.dumps(new_fb, sort_keys=True) == json.dumps(rep.get("fb"), sort_keys=True) and json.dumps(new_x, sort_keys=True) == json.dumps(rep.get("fbx"), sort_keys=True):
+        print("report calcio invariato"); return
+    rep["fb"], rep["fbx"], rep["upd"] = new_fb, new_x, NOW.isoformat()
+    if not worker_post("/admin/lab", {"key": "lab:report", "doc": rep}):
+        sys.exit("scrittura del report fallita")
+    print("fatto in", round(time.time() - t0), "s")
+
+
 def main():
+    if os.environ.get("LAB_FB_ONLY") == "1":
+        return main_fb()
     if not TOKEN:
         sys.exit("ADMIN_TOKEN mancante")
     t0 = time.time(); ensure_archive()
