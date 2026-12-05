@@ -1,9 +1,8 @@
 name: PreBetPro Lab (tennis sperimentale)
 
-# Motore SPERIMENTALE: 3 giri al giorno (06:30, 14:30, 22:30 ora italiana d'inverno). Studio, non consiglio.
+# Motore SPERIMENTALE: 3 giri al giorno (06:30, 14:30, 22:30 ora italiana), avviati dal Worker (il cron di GitHub era inaffidabile).
+# Dopo il Lab aggiorna lo strato football-data.co.uk (facoltativo: se fallisce, sito e Lab continuano come prima).
 on:
-  schedule:
-    - cron: "30 5,13,21 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -36,3 +35,12 @@ jobs:
           WORKER_URL: https://prebetpro.com/api
           LAB_DATA: lab_data
         run: python lab.py
+      - name: Strato football-data (facoltativo)
+        if: always()
+        continue-on-error: true
+        working-directory: engine
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          WORKER_URL: https://prebetpro.com/api
+          LAB_DATA: lab_data
+        run: python fd_layer.py
