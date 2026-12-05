@@ -234,7 +234,7 @@ def main():
         fdp = make_predictor(NOW.astimezone(TZ).date(), os.path.join(DATA, "fd"))   # prove B e C: dati football-data.co.uk
     except Exception as e:
         print("football-data non disponibile:", e); fdp = None
-    fb_update(docs, NOW, lambda d: worker_get(f"/day?date={d}"), (-3, -2, -1, 0, 1), fdp)   # calcio: stesse previsioni del sito, nessuna chiamata extra
+    fb_update(docs, NOW, lambda d: worker_get(f"/day?date={d}"), tuple(range(-8, 2)), fdp)   # 8 giorni indietro: esiti corner/cartellini da football-data arrivano in ritardo   # calcio: stesse previsioni del sito, nessuna chiamata extra
     # esiti
     for d, doc in docs.items():
         for key, pr in doc["preds"].items():
@@ -273,7 +273,7 @@ def main():
         return out
     report = {"upd": NOW.isoformat(), "since": LAB_START.isoformat(), "all": stats(allp), "picks": stats([x for x in allp if x.get("pick")], True),
               "params": {"weights": [round(float(v), 4) for v in w], "cols": ["elo", "elo_surface", "rank", "h2h"], "min_p": PICK_MIN_P, "min_edge": PICK_MIN_EDGE, "max_edge": PICK_MAX_EDGE, "min_odds": PICK_MIN_ODDS, "min_matches": PICK_MIN_N},
-              "fb": fb_stats(fbrecs), "fbx": {k: exp_stats(fbrecs, k) for k in ("A", "B", "C")}, "tn_bands": bands([dict(p=max(x["p"], 1 - x["p"]), hit=((x["p"] >= .5) == (x["res"] == 1)), mkt=((x["q"] >= .5) == (x["res"] == 1))) for x in allp]), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
+              "fb": fb_stats(fbrecs), "fbx": {k: exp_stats(fbrecs, k) for k in ("A", "B", "C", "D")}, "tn_bands": bands([dict(p=max(x["p"], 1 - x["p"]), hit=((x["p"] >= .5) == (x["res"] == 1)), mkt=((x["q"] >= .5) == (x["res"] == 1))) for x in allp]), "archive_until": rows[-1]["d"].isoformat() if rows else None, "results_collected": len(rec)}
     failed = []
     for d, doc in sorted(docs.items()):
         if doc["preds"] or doc.get("fb"):

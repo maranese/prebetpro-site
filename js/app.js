@@ -439,7 +439,28 @@
       }).join("") + "</div>";
     }
     if (!ev.length && !lu.length) out += '<div class="det-box wide muted small">' + (st === "ft" ? T("no_details") + " " : "") + T("events_after") + "</div>";
+    out += '<div class="det-box wide fd-box" data-fdh="' + f.teams.home.id + '" data-fda="' + f.teams.away.id + '" hidden></div>';
+    setTimeout(fdFill, 0);
     return out + "</div>";
+  }
+  /* strato football-data.co.uk: statistiche delle ultime 5 partite (facoltativo, sparisce se non disponibile) */
+  var FDC = {};
+  function fdFill() {
+    Array.prototype.forEach.call(document.querySelectorAll(".fd-box[hidden]:not([data-fdl])"), function (box) {
+      box.setAttribute("data-fdl", "1");
+      var h = box.getAttribute("data-fdh"), a = box.getAttribute("data-fda"), k = h + "-" + a;
+      (FDC[k] || (FDC[k] = get("/fd/match?home=" + h + "&away=" + a, 600000))).then(function (j) {
+        if (!j || j.off || (!j.home && !j.away)) return;
+        var av = function (t, i) { if (!t) return null; var v = t.m.map(function (r) { return r[i]; }).filter(function (x) { return x != null; }); return v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : null; };
+        var fmt = function (v, d) { return v == null ? "—" : v.toFixed(d); };
+        var R = [["fd_gf", 3, 1], ["fd_ga", 4, 1], ["fd_sh", 5, 1], ["fd_sot", 7, 1], ["fd_co", 8, 1], ["fd_yc", 10, 1], ["fd_xg", 12, 2], ["fd_xga", 13, 2]];
+        var nm = function (t, d) { return t ? esc(t.n) : esc(d); };
+        box.innerHTML = "<h4>📊 " + T("fd_title") + '</h4><table class="ptable fd-tab"><thead><tr><th></th><th class="num">' + nm(j.home, "—") + '</th><th class="num">' + nm(j.away, "—") + "</th></tr></thead><tbody>" +
+          R.map(function (r) { var x = av(j.home, r[1]), y = av(j.away, r[1]); if (x == null && y == null) return ""; return "<tr><td>" + T(r[0]) + '</td><td class="num">' + fmt(x, r[2]) + '</td><td class="num">' + fmt(y, r[2]) + "</td></tr>"; }).join("") +
+          '</tbody></table><p class="muted small">' + T("fd_note", { d: fmtDay(j.last || "") }) + "</p>";
+        box.hidden = false;
+      }).catch(function () {});
+    });
   }
   function goToMatch(day, fid) {
     if (current !== "matches" || SWS.mt !== "fb") { pendingMatch = [day, fid]; setSw("mt", "fb", true); if (current === "matches") { route(); } else location.hash = "#matches"; return; }
@@ -451,7 +472,7 @@
 
   /* ---------- Sperimentazione: modello tennis indipendente (solo studio) ---------- */
   var LAB = { day: romeDate(0), sp: "fb", exp: { fb: "base", tn: "tn" } };
-  var FB_LBL = { home_win: "1", draw: "X", away_win: "2", "12": "12", "1x": "1X", "x2": "X2", over_15: "O 1.5", under_15: "U 1.5", over_25: "O 2.5", under_25: "U 2.5", btts: "GG", no_btts: "NG" };
+  var FB_LBL = { home_win: "1", draw: "X", away_win: "2", "12": "12", "1x": "1X", "x2": "X2", over_15: "O 1.5", under_15: "U 1.5", over_25: "O 2.5", under_25: "U 2.5", btts: "GG", no_btts: "NG", co_o: "Corner O 9.5", co_u: "Corner U 9.5", ca_o: "Cart. O 4.5", ca_u: "Cart. U 4.5" };
   function labPct(v) { return v == null ? "—" : Math.round(v * 100) + "%"; }
   function labSigned(v) { return v == null ? "—" : (v >= 0 ? "+" : "") + Math.round(v * 100) + "%"; }
   function labBandTable(B, withMkt) {
@@ -477,7 +498,7 @@
         return fbList(doc).filter(function (x) { return x.x && x.x[k] && x.x[k].pick; }).map(function (x) {
           var e = x.x[k], won = e.res === 0 || e.res === 1 ? e.res === 1 : null;
           return { st: x.st, lg: x.lg, tag: FB_LBL[e.m] || e.m, who: x.a, opp: x.b, badge: labBadge(e.res, won, x.null),
-            nums: [[T("lab_xprob"), Math.round(e.p * 100) + "%"], k === "B" && e.pm != null ? [T("lab_pi"), Math.round(e.pm * 100) + "%"] : [""], [T("lab_market"), e.q != null ? Math.round(e.q * 100) + "%" : null], [T("lab_odds"), e.o ? Number(e.o).toFixed(2) : null], [T("lab_score"), x.score || null]] };
+            nums: [[T("lab_xprob"), Math.round(e.p * 100) + "%"], k === "B" && e.pm != null ? [T("lab_pi"), Math.round(e.pm * 100) + "%"] : [""], [T("lab_market"), e.q != null ? Math.round(e.q * 100) + "%" : null], [T("lab_odds"), e.o ? Number(e.o).toFixed(2) : null], [T("lab_score"), x.score || null], k === "D" ? [T(e.m.indexOf("co") === 0 ? "lab_dco" : "lab_dca"), e.val != null ? e.val : null] : [""]] };
         });
       },
       report: function (r) {
@@ -503,7 +524,7 @@
           return { has: !!(f.n || f.n_obs), kpis: [[f.n || 0, T("lab_k_n")], [labPct(f.hit), T("lab_k_hit"), "win"], [labPct(f.avg_p), T("lab_k_avgp")], [f.brier == null ? "—" : f.brier.toFixed(3), T("lab_k_brier")]],
             bands: labBandTable(f.all, false), mk: mk, mkTitle: T("lab_mk_t"), note: T("lab_fb_rep_note", { n: f.n_obs || 0 }) };
         } },
-      fbExp("A"), fbExp("B"), fbExp("C")
+      fbExp("A"), fbExp("B"), fbExp("C"), fbExp("D")
     ],
     tn: [
       { id: "tn", sp: "tn", tab: "", title: "", method: "", rule: "", status: "",
@@ -1086,8 +1107,19 @@
       box.setAttribute("data-loaded", "1");
     }).catch(function (e) { fail(box, e); });
   }
+  function loadCalib() {
+    var w = $("rep-calib-w"); if (!w) return;
+    get("/fd/calib", 600000).then(function (c) {
+      if (!c || c.off || !c.n) { w.hidden = true; return; }
+      var pc = function (v) { return v == null ? "—" : Math.round(v * 100) + "%"; };
+      var rows = (c.bands || []).map(function (b) { return "<tr><td>" + Math.round(b.lo * 100) + "–" + Math.min(100, Math.round(b.hi * 100)) + '%</td><td class="num">' + b.n + '</td><td class="num">' + pc(b.avg_p) + '</td><td class="num"><b>' + pc(b.hit) + '</b></td><td class="num">' + pc(b.mkt_p) + "</td></tr>"; }).join("");
+      $("rep-calib").innerHTML = '<div class="kpis">' + kpi(c.n, T("lab_k_all")) + kpi(pc(c.model_hit), T("r_cal_mh")) + kpi(pc(c.market_hit), T("r_cal_kh")) + kpi(c.brier_model.toFixed(3), T("lab_mk_bm")) + kpi(c.brier_market.toFixed(3), T("lab_mk_bk")) + "</div>" +
+        '<table class="ptable lab-band"><thead><tr><th>' + T("r_cal_band") + '</th><th class="num">' + T("lab_band_n") + '</th><th class="num">' + T("r_cal_avg") + '</th><th class="num">' + T("r_cal_real") + '</th><th class="num">' + T("r_cal_mkt") + "</th></tr></thead><tbody>" + rows + "</tbody></table>";
+      w.hidden = false;
+    }).catch(function () { w.hidden = true; });
+  }
   function loadReport() {
-    var box = $("rep-fb"); loading(box);
+    var box = $("rep-fb"); loading(box); loadCalib();
     get("/report/data", 300000).then(function (d) { RP.data = d; RP.lists = {}; renderReport(); }).catch(function (e) { fail(box, e); });
   }
   function bindReport() {

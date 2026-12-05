@@ -41,7 +41,7 @@ def fb_grade(m, H, A):
         "over_15": H + A >= 2, "under_15": H + A < 2,
         "over_25": H + A >= 3, "under_25": H + A < 3,
         "btts": H > 0 and A > 0, "no_btts": not (H > 0 and A > 0),
-    }[m]
+    }.get(m)
 
 
 ESPN_SOCCER = ["eng.1", "eng.2", "eng.3", "eng.4", "ita.1", "ita.2", "esp.1", "esp.2", "ger.1", "ger.2", "fra.1", "fra.2", "por.1",
@@ -156,7 +156,7 @@ def fb_pick(fx):
     return (m, v) if v >= need else None
 
 
-EXP_MIN = {"A": 0.55, "B": 0.75, "C": 0.65}   # soglie delle prove (approvate il 04/12)
+EXP_MIN = {"A": 0.55, "B": 0.75, "C": 0.65, "D_co": 0.65, "D_ca": 0.75}   # soglie delle prove (approvate il 04/12)
 X_KEY = {0: ("home_win", "h"), 1: ("draw", "d"), 2: ("away_win", "a")}
 
 
@@ -175,6 +175,13 @@ def fb_experiments(fx, rec, mk, fd):
         po = pr["ov"]; over = po >= 0.5; p = po if over else 1 - po
         q = (mk or {}).get("ou"); q = (q if over else 1 - q) if q is not None else None
         X["C"] = {"m": "over_25" if over else "under_25", "p": round(p, 4), "q": q, "o": od.get("ov" if over else "un"), "pick": p >= EXP_MIN["C"]}
+    if pr and pr.get("co") is not None and pr.get("ca") is not None:   # prova D: corner O/U 9,5 e cartellini O/U 4,5
+        cand = []
+        for kind, key, need in (("co", "co_", EXP_MIN["D_co"]), ("ca", "ca_", EXP_MIN["D_ca"])):
+            po = pr[kind]; over = po >= 0.5; p = po if over else 1 - po
+            cand.append((p >= need, p, key + ("o" if over else "u")))
+        ok, p, m = max(cand)
+        X["D"] = {"m": m, "p": round(p, 4), "q": None, "o": None, "pick": ok}
     return X
 
 
@@ -215,14 +222,26 @@ def fb_update(docs, now, get_day, offsets, fd=None):
                     if xp:
                         rec["x"] = xp
                 fbm[fid] = rec; n_new += 1
+            elif not rec.get("rec") and now < kick and "x" in rec and "D" not in rec["x"]:
+                dd = fb_experiments(fx, rec, None, fd).get("D")   # solo la prova D mancante: le altre restano invariate, nessuna chiamata ESPN
+                if dd:
+                    rec["x"]["D"] = dd
             elif "x" not in rec and not rec.get("rec") and now < kick:
-                p1 = fx.get("predictions") or {}      # prove A/B/C aggiunte una sola volta, prima del fischio
+                p1 = fx.get("predictions") or {}      # prove A/B/C/D aggiunte una sola volta, prima del fischio
                 if "x12" not in rec and all(isinstance(p1.get(k), (int, float)) for k in ("home_win", "draw", "away_win")):
                     rec["x12"] = [round(p1["home_win"] / 100, 4), round(p1["draw"] / 100, 4), round(p1["away_win"] / 100, 4)]
                 mk = espn_market(fx)
                 if mk and "mk" not in rec:
                     rec["mk"] = mk["x"]
                 rec["x"] = fb_experiments(fx, rec, mk, fd)
+            dx = (rec.get("x") or {}).get("D")
+            if dx and dx.get("res") is None and short in FB_FINISHED and fd is not None and getattr(fd, "res", None):
+                rr = fd.res(fx); k = dx["m"][:2]; v = (rr or {}).get(k)
+                if v is not None:
+                    line = 9.5 if k == "co" else 4.5
+                    dx["res"] = 1 if ((v > line) == dx["m"].endswith("o")) else 0; dx["val"] = v
+            elif dx and dx.get("res") is None and short in FB_VOID:
+                dx["res"] = "null"
             if rec["res"] is None:
                 if short in FB_FINISHED:
                     sc = (fx.get("score") or {}).get("fulltime") or {}
@@ -232,8 +251,9 @@ def fb_update(docs, now, get_day, offsets, fd=None):
                     if H is None or A is None:
                         continue
                     rec["res"] = 1 if fb_grade(rec["m"], H, A) else 0
-                    for e in (rec.get("x") or {}).values():
-                        e["res"] = 1 if fb_grade(e["m"], H, A) else 0
+                    for kx, e in (rec.get("x") or {}).items():
+                        if kx != "D":
+                            e["res"] = 1 if fb_grade(e["m"], H, A) else 0
                     rec["out"] = "h" if H > A else ("d" if H == A else "a")
                     rec["score"] = f"{H}-{A}"; n_done += 1
                 elif short in FB_VOID:

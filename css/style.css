@@ -631,3 +631,6 @@ body.st-open { overflow: hidden; }
 .lab-exp { flex-wrap: wrap; }
 .lab-exp button { white-space: nowrap; }
 #view-lab > .sub { margin: 0 0 12px; }
+/* v36: statistiche football-data nella scheda partita */
+.fd-tab td.num, .fd-tab th.num { text-align: right; }
+.fd-tab { margin-bottom: 6px; }

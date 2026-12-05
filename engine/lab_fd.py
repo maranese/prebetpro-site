@@ -50,7 +50,9 @@ def load_fd(today, cache=None):
                 f = lambda k: float(r[k]) if r.get(k) not in (None, "") else None
                 rows.append(dict(d=d, lg=l, h=r["HomeTeam"], a=r["AwayTeam"], hg=hg, ag=ag,
                                  hs=f("HS"), as_=f("AS"), hc=f("HC"), ac=f("AC"), hxg=f("HxG"), axg=f("AxG"),
-                                 oh=f("AvgH"), od=f("AvgD"), oa=f("AvgA"), oo=f("Avg>2.5"), ou=f("Avg<2.5")))
+                                 oh=f("AvgH"), od=f("AvgD"), oa=f("AvgA"), oo=f("Avg>2.5"), ou=f("Avg<2.5"),
+                                 hk=(f("HY") or 0) + (f("HR") or 0) if f("HY") is not None else None,
+                                 ak=(f("AY") or 0) + (f("AR") or 0) if f("AY") is not None else None))
     rows.sort(key=lambda x: (x["d"], x["lg"]))
     return rows
 
@@ -111,6 +113,11 @@ class Gap:
              (self.g((A, "a", "att", "gl"), 1.2) + self.g((H, "h", "def", "gl"), 1.2)) / 2
         return [sc / 10, xg, gl]
 
+    def feats_cc(self, H, A):
+        co = (self.g((H, "h", "att", "co"), 5.5) + self.g((A, "a", "def", "co"), 5.5)) / 2 + (self.g((A, "a", "att", "co"), 4.5) + self.g((H, "h", "def", "co"), 4.5)) / 2
+        ca = (self.g((H, "h", "att", "ca"), 2.0) + self.g((A, "a", "def", "ca"), 2.0)) / 2 + (self.g((A, "a", "att", "ca"), 2.2) + self.g((H, "h", "def", "ca"), 2.2)) / 2
+        return [co], [ca]
+
     def ready(self, H, A):
         return min(self.n.get(H, 0), self.n.get(A, 0)) >= 5
 
@@ -128,7 +135,11 @@ class Gap:
                          ((H, "h", "att", "xg"), m["hxg"], 1.4), ((A, "a", "def", "xg"), m["hxg"], 1.4),
                          ((A, "a", "att", "xg"), m["axg"], 1.1), ((H, "h", "def", "xg"), m["axg"], 1.1),
                          ((H, "h", "att", "gl"), m["hg"], 1.5), ((A, "a", "def", "gl"), m["hg"], 1.5),
-                         ((A, "a", "att", "gl"), m["ag"], 1.2), ((H, "h", "def", "gl"), m["ag"], 1.2)):
+                         ((A, "a", "att", "gl"), m["ag"], 1.2), ((H, "h", "def", "gl"), m["ag"], 1.2),
+                         ((H, "h", "att", "co"), m["hc"], 5.5), ((A, "a", "def", "co"), m["hc"], 5.5),
+                         ((A, "a", "att", "co"), m["ac"], 4.5), ((H, "h", "def", "co"), m["ac"], 4.5),
+                         ((H, "h", "att", "ca"), m.get("hk"), 2.0), ((A, "a", "def", "ca"), m.get("hk"), 2.0),
+                         ((A, "a", "att", "ca"), m.get("ak"), 2.2), ((H, "h", "def", "ca"), m.get("ak"), 2.2)):
             self._u(k, v, df)
         self.n[H] = self.n.get(H, 0) + 1; self.n[A] = self.n.get(A, 0) + 1
 
@@ -144,15 +155,20 @@ def fit_logit(X, y):
 def build(rows, train_until, warm=None):
     """Scorre le partite: addestra le funzioni di probabilità sulle partite fino a train_until, poi aggiorna i rating su tutto."""
     pi, gap = Pi(), Gap()
-    xs, ys, Fs, Os = [], [], [], []
+    xs, ys, Fs, Os, Cf, Cy, Kf, Ky = [], [], [], [], [], [], [], []
     for m in rows:
         ok = warm is None or m["d"] >= warm
         if ok and m["d"] <= train_until and m["h"] in pi.h and m["a"] in pi.a:
             xs.append(pi.pred(m["h"], m["a"])); ys.append(2 if m["hg"] > m["ag"] else 1 if m["hg"] == m["ag"] else 0)
         if ok and m["d"] <= train_until and gap.ready(m["h"], m["a"]):
             Fs.append(gap.feats(m["h"], m["a"])); Os.append(1 if m["hg"] + m["ag"] >= 3 else 0)
+            fc, fk = gap.feats_cc(m["h"], m["a"])
+            if m["hc"] is not None and m["ac"] is not None:
+                Cf.append(fc); Cy.append(1 if m["hc"] + m["ac"] >= 10 else 0)
+            if m.get("hk") is not None and m.get("ak") is not None:
+                Kf.append(fk); Ky.append(1 if m["hk"] + m["ak"] >= 5 else 0)
         pi.update(m["h"], m["a"], m["hg"], m["ag"]); gap.update(m)
-    return pi, gap, fit_ordered(xs, ys), fit_logit(Fs, Os)
+    return pi, gap, fit_ordered(xs, ys), fit_logit(Fs, Os), fit_logit(Cf, Cy), fit_logit(Kf, Ky)
 
 
 def make_predictor(today, cache=None):
@@ -162,7 +178,7 @@ def make_predictor(today, cache=None):
     if not rows:
         return None
     y0 = int(seasons(today)[0][:2]) + 2000
-    pi, gap, p1x2, pou = build(rows, dt.date(y0 + 1, 6, 30), dt.date(y0, 12, 1))
+    pi, gap, p1x2, pou, pco, pca = build(rows, dt.date(y0 + 1, 6, 30), dt.date(y0, 12, 1))
     for m in rows:
         if m["d"] > dt.date(y0 + 1, 6, 30):
             break
@@ -219,5 +235,28 @@ def make_predictor(today, cache=None):
             p = p1x2(pi.pred(h, a))[0]; out["x"] = [round(float(p[2]), 4), round(float(p[1]), 4), round(float(p[0]), 4)]
         if gap.ready(h, a):
             out["ov"] = round(pou(gap.feats(h, a)), 4)
+            fc, fk = gap.feats_cc(h, a)
+            out["co"] = round(pco(fc), 4); out["ca"] = round(pca(fk), 4)
         return out
+
+    byp = {}
+    for m in rows:
+        byp.setdefault((m["lg"], m["h"], m["a"]), []).append(m)
+
+    def res(fx):
+        """Corner e cartellini totali della partita giocata (da football-data, con qualche giorno di ritardo) oppure None."""
+        r = fd(fx)
+        if not r:
+            return None
+        lg, h, a = r["fd"]
+        try:
+            d = dt.datetime.fromisoformat(fx["fixture"]["date"]).date()
+        except Exception:
+            return None
+        for m in byp.get((lg, h, a), []):
+            if abs((m["d"] - d).days) <= 1:
+                return {"co": None if m["hc"] is None or m["ac"] is None else m["hc"] + m["ac"],
+                        "ca": None if m.get("hk") is None or m.get("ak") is None else m["hk"] + m["ak"]}
+        return None
+    fd.res = res
     return fd
